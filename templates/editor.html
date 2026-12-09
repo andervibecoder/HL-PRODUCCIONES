@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% block body %}
-<h1>Contenido de la web</h1><form method="post" action="/admin/salir"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="simple">Cerrar sesión</button></form>
+<h1>Contenido de la web</h1><form method="post" action="/admin"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="simple" name="accion" value="salir">Cerrar sesión</button></form>
 <p>Edita una sección y pulsa «Publicar cambios». Para reemplazar un archivo, súbelo o pega su dirección HTTPS. Al subir una imagen o un video, el formato se detecta automáticamente. Para un video por URL, selecciona «Video» y pega el enlace directo al MP4 o WebM. Los PDF se pueden subir como destino de un botón. Máximo 128 MB por publicación.</p>
 {% if error %}<p role="alert">{{ error }}</p>{% elif published %}<p role="status">Cambios publicados.</p>{% endif %}
 <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">

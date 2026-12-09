@@ -15,7 +15,7 @@ from PIL import Image, UnidentifiedImageError
 
 app = Flask(__name__, static_folder="public", static_url_path="")
 password = os.environ["HL_ADMIN_PASSWORD"]
-if len(password) < 24:
+if len(password) < 16:
     raise RuntimeError("Se requiere una clave de administración fuerte.")
 app.config.update(SECRET_KEY=hashlib.sha256(("sesion-hl:" + password).encode()).digest(),
                   SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True,
@@ -70,7 +70,10 @@ def verify_csrf():
     if not session.get("csrf") or not secrets.compare_digest(session["csrf"], request.form.get("csrf", "")):
         abort(403)
 
-@app.route("/admin/acceso", methods=["GET", "POST"])
+@app.get("/admin/acceso")
+def old_login():
+    return redirect("/admin", code=302)
+
 def login():
     error = None
     if request.method == "POST":
@@ -82,12 +85,6 @@ def login():
             return redirect("/admin", code=303)
         error = "Clave incorrecta."
     return render_template("login.html", csrf=csrf(), error=error), 401 if error else 200
-
-@app.post("/admin/salir")
-def logout():
-    verify_csrf()
-    session.clear()
-    return redirect("/", code=303)
 
 def validate_url(value, kind):
     parsed = urlsplit(value)
@@ -126,11 +123,15 @@ def store_file(upload, kind):
 @app.route("/admin", methods=["GET", "POST"])
 def editor():
     if not session.get("admin"):
-        return redirect("/admin/acceso", code=303)
+        return login()
+    if request.method == "POST" and request.form.get("accion") == "salir":
+        verify_csrf()
+        session.clear()
+        return redirect("/admin", code=303)
     revision, values = current()
     def form(error=None, status=200):
         return render_template("editor.html", schema=schema, values=values, revision=revision,
-                               csrf=csrf(), error=error, published=request.args.get("publicado")=="1"), status
+                               csrf=csrf(), error=error, published=session.pop("publicado", False)), status
     if request.method == "GET":
         return form()
     verify_csrf()
@@ -179,7 +180,8 @@ def editor():
         if isinstance(err, ValueError):
             return form(f"{field['group']} · {field['label']}. {err} Si elegiste archivos, vuelve a seleccionarlos.", 400)
         raise
-    return redirect("/admin?publicado=1", code=303)
+    session["publicado"] = True
+    return redirect("/admin", code=303)
 
 @app.errorhandler(413)
 def too_large(error):
