@@ -13,7 +13,9 @@ with tempfile.TemporaryDirectory() as directory:
 
     client = app.test_client()
     for route in ("/", "/conceptos", "/portafolio", "/experiencias", "/contacto", "/admin"):
-        assert client.get(route).status_code == 200, route
+        page = client.get(route)
+        assert page.status_code == 200, route
+        assert b'class="site-header"' in page.data and b'class="site-footer"' in page.data, route
     for section, count in (("conceptos",38),("portafolio",11)):
         rows = catalog_rows(section)
         assert len(rows) == count
@@ -27,10 +29,23 @@ with tempfile.TemporaryDirectory() as directory:
     with client.session_transaction() as session:
         csrf = session["csrf"]
     url = "/admin?modulo=experiencias&ficha=nueva"
-    response = client.post(url, data=dict(csrf=csrf, position="1", title="Evento de prueba", quote="Testimonio de prueba", client="Cliente de prueba", photos_file=(BytesIO(Path("public/media/escena.webp").read_bytes()),"evento.webp")))
+    block = b"\x00\x00\x00\x18ftypisom" + bytes(4 * 1024 * 1024 - 12)
+    total = len(block) * 33
+    token = "a" * 32 + "-" + str(total)
+    chunk_url = "/admin?accion=subir-video&carga=" + token + "&offset="
+    assert client.post(chunk_url+"0", data=block).status_code == 403
+    for offset in range(0,total,len(block)):
+        result = client.post(chunk_url+str(offset), data=block, headers={"X-CSRF-Token":csrf})
+        assert result.json["offset"] == offset + len(block)
+        if offset == 0:
+            assert client.post(chunk_url+"0", data=block, headers={"X-CSRF-Token":csrf}).json["offset"] == len(block)
+    response = client.post(url, data=dict(csrf=csrf, carga=token, position="1", title="Evento de prueba", quote="Testimonio de prueba", client="Cliente de prueba", photos_file=(BytesIO(Path("public/media/escena.webp").read_bytes()),"evento.webp")))
     assert response.status_code == 303
     assert "Testimonio de prueba" in client.get("/experiencias").get_data(as_text=True)
     row = catalog_rows("experiencias")[0]
+    video = client.get(row["video"], headers={"Range":"bytes=0-11"})
+    assert video.status_code == 206 and video.data == block[:12]
+    assert video.headers["Content-Range"].endswith("/" + str(total))
     url = f"/admin?modulo=experiencias&ficha={row['id']}"
     assert client.get(url).status_code == 200
     assert client.post(url, data=dict(csrf=csrf, revision=row["revision"], accion="eliminar")).status_code == 303

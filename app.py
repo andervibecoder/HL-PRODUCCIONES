@@ -1,3 +1,7 @@
+import errno
+import fcntl
+import re
+import time
 import hashlib
 import hmac
 import json
@@ -48,6 +52,8 @@ def current():
         if content.get(key) == old:
             content.pop(key)
     return revision, defaults | content
+
+app.jinja_env.globals["site_values"] = lambda: current()[1]
 
 @app.after_request
 def headers(response):
@@ -128,6 +134,10 @@ def store_file(upload, kind):
 
 @app.route("/admin", methods=["GET", "POST"])
 def editor():
+    if request.args.get("accion") == "subir-video":
+        if not session.get("admin"):
+            abort(401)
+        return receive_video_chunk()
     if not session.get("admin"):
         return login()
     if request.method == "POST" and request.form.get("accion") == "salir":
@@ -234,6 +244,7 @@ def catalog_editor(section):
     if not key:
         abort(400)
     previous = request.form.get("revision", type=int)
+    staged = None
     saved = []
     try:
         with closing(database()) as conn, conn:
@@ -263,6 +274,16 @@ def catalog_editor(section):
                             entry["video"] = "/archivos/" + filename
                         else:
                             entry["photos"].append("/archivos/" + filename)
+                if section == "experiencias" and request.form.get("carga"):
+                    staged, total = pending_video(request.form["carga"])
+                    if not staged.is_file() or staged.stat().st_size != total:
+                        raise ValueError("El video está incompleto. Vuelve a seleccionarlo.")
+                    with staged.open("rb") as stream:
+                        ext = video_extension(stream.read(32))
+                    target = files / (uuid4().hex + "." + ext)
+                    os.link(staged, target)
+                    saved.append(target)
+                    entry["video"] = "/archivos/" + target.name
                 raw = json.dumps({k:v for k,v in entry.items() if k not in ("revision","position")}, ensure_ascii=False)
                 if record:
                     result = conn.execute("UPDATE catalog SET content=?,position=?,revision=revision+1 WHERE id=? AND section=? AND revision=?",
@@ -277,4 +298,69 @@ def catalog_editor(section):
         if isinstance(error, ValueError):
             return form(str(error), 400)
         raise
+    if staged:
+        staged.unlink(missing_ok=True)
     return redirect("/admin?modulo=" + section, code=303)
+
+partial_videos = data / "cargas-video"
+partial_videos.mkdir(exist_ok=True)
+chunk_size = 4 * 1024 * 1024
+
+def pending_video(token):
+    if not re.fullmatch(r"[0-9a-f]{32}-[1-9][0-9]{0,18}", token):
+        abort(400)
+    return partial_videos / token, int(token.split("-")[1])
+
+def video_extension(header):
+    if header[4:8] == b"ftyp" and header[8:12] in (b"isom", b"iso2", b"iso4", b"iso5", b"iso6", b"mp41", b"mp42", b"avc1", b"M4V ", b"dash", b"MSNV"):
+        return "mp4"
+    if header.startswith(bytes.fromhex("1a45dfa3")):
+        return "webm"
+    raise ValueError("Selecciona un video MP4 o WebM.")
+
+def receive_video_chunk():
+    if request.method != "POST":
+        abort(405)
+    if not session.get("csrf") or not hmac.compare_digest(request.headers.get("X-CSRF-Token",""), session["csrf"]):
+        abort(403)
+    target, total = pending_video(request.args.get("carga",""))
+    offset = request.args.get("offset", type=int)
+    length = request.content_length
+    if offset is None or offset < 0 or not length or length > chunk_size or offset + length > total:
+        abort(400)
+    block = request.get_data(cache=False)
+    if len(block) != length:
+        abort(400)
+    if offset == 0:
+        try:
+            video_extension(block[:32])
+        except ValueError as error:
+            return str(error), 415
+        cutoff = time.time() - 48 * 3600
+        for partial in partial_videos.iterdir():
+            try:
+                if partial.stat().st_mtime < cutoff:
+                    partial.unlink(missing_ok=True)
+            except FileNotFoundError:
+                pass
+    elif not target.is_file():
+        return "La carga ha caducado. Selecciona nuevamente el archivo.", 410
+    try:
+        with target.open("a+b", buffering=0) as stream:
+            fcntl.flock(stream, fcntl.LOCK_EX)
+            size = stream.seek(0, os.SEEK_END)
+            if size == offset:
+                try:
+                    if stream.write(block) != length:
+                        raise OSError(errno.ENOSPC, "Almacenamiento insuficiente")
+                except OSError:
+                    stream.truncate(offset)
+                    raise
+                size += length
+            elif size < offset or size < offset + length:
+                abort(409)
+    except OSError as error:
+        if error.errno in (errno.ENOSPC, errno.EDQUOT):
+            return "El almacenamiento del sitio está lleno.", 507
+        raise
+    return {"offset": size}

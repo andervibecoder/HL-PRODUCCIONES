@@ -15,7 +15,9 @@
 <label>Añadir fotos a la galería <input type="file" multiple name="photos_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
 {% if section == 'experiencias' %}
 <label>Dirección del video <input name="video" value="{{ entry.video }}"></label>
-<label>Subir video del evento (MP4 o WebM) <input type="file" name="video_file" accept="video/mp4,video/webm"></label>
+<label>Subir video vertical u horizontal (MP4 o WebM) <input type="file" name="video_file" accept="video/mp4,video/webm"></label>
+<input type="hidden" name="carga" value="{{ request.form.get('carga','') }}"><output data-upload-status role="status"></output>
+<script defer src="/subir-video.js"></script>
 <label>Recomendación del cliente <textarea name="quote" rows="3">{{ entry.quote }}</textarea></label>
 <label>Nombre del cliente o marca <input name="client" value="{{ entry.client }}"></label>
 {% endif %}

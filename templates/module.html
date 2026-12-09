@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ sections.get(section, 'Contacto') }} | {{ values.f3 }}</title>
-<link rel="stylesheet" href="/estilos.css"><link rel="stylesheet" href="/modulos.css"><script src="/carrusel.js" defer></script></head>
+<link rel="stylesheet" href="/estilos.css"><link rel="stylesheet" href="/modulos.css"><script src="/carrusel.js" defer></script><link rel="stylesheet" href="/site-shell.css"></head>
 <body>{% include 'site-header.html' %}<main class="module">
 {% if section == 'contacto' %}
 <h1>{{ values.f52 }}</h1><p class="lead">{{ values.f55 }}</p>
@@ -28,4 +28,4 @@
 {% elif section == 'experiencias' %}<p class="lead">Próximamente, videos de nuestros eventos y recomendaciones de clientes.</p>
 <dl>{% for t,d in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}<div><dt>{{ values[t] }}</dt><dd>{{ values[d] }}</dd></div>{% endfor %}</dl>
 {% else %}<p>Próximamente publicaremos nuevas fichas.</p>{% endif %}
-{% endif %}</main></body></html>
+{% endif %}</main>{% include 'site-footer.html' %}</body></html>
