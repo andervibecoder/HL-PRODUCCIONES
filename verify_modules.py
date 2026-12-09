@@ -14,7 +14,8 @@ with tempfile.TemporaryDirectory() as directory:
     client = app.test_client()
     for route in ("/", "/conceptos", "/portafolio", "/experiencias", "/contacto", "/admin"):
         page = client.get(route)
-        assert b'<nav aria-label="Principal"><a href="/">Inicio</a>' in page.data, route
+        assert b'class="brand-link" href="/"' in page.data, route
+        assert b'>Inicio</a>' not in page.data, route
         assert page.status_code == 200, route
         assert b'class="site-header"' in page.data and b'class="site-footer"' in page.data, route
     for section, count in (("conceptos",38),("portafolio",6)):

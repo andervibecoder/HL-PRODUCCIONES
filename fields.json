@@ -35,12 +35,6 @@
     "kind": "text",
     "default": "High Level Producciones, inicio"
   },
-  "f8": {
-    "group": "Cabecera",
-    "label": "Texto · Inicio",
-    "kind": "text",
-    "default": "Inicio"
-  },
   "f9": {
     "group": "Cabecera",
     "label": "Destino · Conceptos",
