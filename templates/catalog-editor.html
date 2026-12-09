@@ -9,8 +9,10 @@
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ entry.revision }}">
 <label>Nombre <input name="title" required value="{{ entry.title }}"></label>
 <label>Descripción <textarea name="description" rows="6">{{ entry.description }}</textarea></label>
+<label>Texto del botón de contacto <input name="button_text" value="{{ entry.get('button_text', '') }}" placeholder="Consultar por WhatsApp"></label>
+<label>Destino del botón <input name="button_url" value="{{ entry.get('button_url', '') }}" placeholder="Usar WhatsApp de la empresa"></label>
 <label>Orden de aparición <input name="position" type="number" min="1" max="999999" required value="{{ entry.position }}"></label>
-<label>Fotos en orden de aparición, una dirección por línea
+<label>Fotos en orden de aparición, una dirección por línea. Cambia el orden de las líneas o elimina una para retirarla
 <textarea name="photos" rows="4">{{ entry.photos|join('\n') }}</textarea></label>
 <label>Añadir fotos a la galería <input type="file" multiple name="photos_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
 {% if section == 'experiencias' %}

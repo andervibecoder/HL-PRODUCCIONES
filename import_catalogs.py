@@ -37,15 +37,14 @@ for section in ("conceptos", "portafolio"):
                     if pix.colorspace.n != 3:
                         pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
                     photo = Image.frombytes("RGBA" if pix.alpha else "RGB", (pix.width, pix.height), pix.samples)
-                    photo.thumbnail((1600, 1600))
-                    photo.save(path, quality=86)
+                    photo.save(path, lossless=True, method=6)
                 url = "/" + str(path.relative_to("public"))
                 if url not in photos:
                     photos.append(url)
             if not photos or (section == "portafolio" and index == 9):
                 path = destination / f"lamina-{index}.webp"
-                pix = page.get_pixmap(matrix=pymupdf.Matrix(1, 1))
-                Image.frombytes("RGB", (pix.width, pix.height), pix.samples).save(path, quality=88)
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(2, 2))
+                Image.frombytes("RGB", (pix.width, pix.height), pix.samples).save(path, quality=95, method=6)
                 photos.append("/" + str(path.relative_to("public")))
             if lines:
                 size = max(s for s, v in lines)

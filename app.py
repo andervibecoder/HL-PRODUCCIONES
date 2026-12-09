@@ -268,7 +268,7 @@ def catalog_editor(section):
             if request.form.get("accion") == "eliminar" and record:
                 result = conn.execute("DELETE FROM catalog WHERE id=? AND section=? AND revision=?", (record["id"], section, previous))
             else:
-                entry = {name: request.form.get(name, "").strip() for name in ("title","description","video","quote","client")}
+                entry = {name: request.form.get(name, "").strip() for name in ("title","description","video","quote","client","button_text","button_url")}
                 entry.update(position=request.form.get("position", type=int), revision=previous,
                              photos=[url.strip() for url in request.form.get("photos","").splitlines() if url.strip()])
                 if not entry["title"] or not entry["position"] or not 1 <= entry["position"] <= 999999:
@@ -277,6 +277,8 @@ def catalog_editor(section):
                     validate_url(url, "media")
                 if entry["video"]:
                     validate_url(entry["video"], "media")
+                if entry["button_url"]:
+                    validate_url(entry["button_url"], "link")
                 for field in ("photos_file","video_file"):
                     for upload in request.files.getlist(field):
                         if not upload.filename:
