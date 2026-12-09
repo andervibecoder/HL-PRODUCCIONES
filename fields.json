@@ -27,7 +27,7 @@
     "group": "Cabecera",
     "label": "Destino · Marca",
     "kind": "link",
-    "default": "#inicio"
+    "default": "/"
   },
   "f6": {
     "group": "Cabecera",
@@ -39,7 +39,7 @@
     "group": "Cabecera",
     "label": "Destino · Inicio",
     "kind": "link",
-    "default": "#inicio"
+    "default": "/"
   },
   "f8": {
     "group": "Cabecera",
@@ -51,7 +51,7 @@
     "group": "Cabecera",
     "label": "Destino · Conceptos",
     "kind": "link",
-    "default": "#conceptos"
+    "default": "/conceptos"
   },
   "f10": {
     "group": "Cabecera",
@@ -63,7 +63,7 @@
     "group": "Cabecera",
     "label": "Destino · Experiencias",
     "kind": "link",
-    "default": "#experiencias"
+    "default": "/experiencias"
   },
   "f12": {
     "group": "Cabecera",
@@ -75,7 +75,7 @@
     "group": "Cabecera",
     "label": "Destino · Contacto",
     "kind": "link",
-    "default": "#contacto"
+    "default": "/contacto"
   },
   "f14": {
     "group": "Cabecera",
@@ -129,7 +129,7 @@
     "group": "Escenario",
     "label": "Destino · Ver portafolio ↗",
     "kind": "link",
-    "default": "/media/portafolio.pdf"
+    "default": "/portafolio"
   },
   "f23": {
     "group": "Escenario",
@@ -177,7 +177,7 @@
     "group": "Conceptos",
     "label": "Destino · Golden Luxe",
     "kind": "link",
-    "default": "https://wa.me/573024646764?text=Quiero%20consultar%20por%20Golden%20Luxe"
+    "default": "/conceptos#ficha-16"
   },
   "f31": {
     "group": "Conceptos",
@@ -189,7 +189,7 @@
     "group": "Conceptos",
     "label": "Destino · White Sensation",
     "kind": "link",
-    "default": "https://wa.me/573024646764?text=Quiero%20consultar%20por%20White%20Sensation"
+    "default": "/conceptos#ficha-17"
   },
   "f33": {
     "group": "Conceptos",
@@ -201,7 +201,7 @@
     "group": "Conceptos",
     "label": "Destino · Ver catálogo →",
     "kind": "link",
-    "default": "/media/conceptos.pdf"
+    "default": "/conceptos"
   },
   "f35": {
     "group": "Conceptos",
@@ -316,5 +316,17 @@
     "label": "Descripción para buscadores",
     "kind": "text",
     "default": "High Level Producciones. Performance, vestuario y producción escénica para eventos. Explora nuestros conceptos y cotiza tu evento."
+  },
+  "f54": {
+    "group": "Cabecera",
+    "label": "Texto · Portafolio",
+    "kind": "text",
+    "default": "Portafolio"
+  },
+  "f55": {
+    "group": "Contacto",
+    "label": "Descripción de contacto",
+    "kind": "text",
+    "default": "Cuéntanos la fecha, la ciudad y lo que imaginas para tu evento."
   }
 }

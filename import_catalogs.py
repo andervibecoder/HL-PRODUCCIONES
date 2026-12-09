@@ -13,6 +13,8 @@ for section in ("conceptos", "portafolio"):
     destination.mkdir(exist_ok=True)
     with pymupdf.open(root / (section + ".pdf")) as document:
         for index, page in enumerate(document, 1):
+            if section == "conceptos" and index in (1, len(document)):
+                continue
             lines = []
             for block in page.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT)["blocks"]:
                 for line in block.get("lines", []):
@@ -40,7 +42,11 @@ for section in ("conceptos", "portafolio"):
                 url = "/" + str(path.relative_to("public"))
                 if url not in photos:
                     photos.append(url)
-            print(section, index, " · ".join(f"{size:.0f}:{v}" for size,v in lines)[:1500], flush=True)
+            if not photos or (section == "portafolio" and index == 9):
+                path = destination / f"lamina-{index}.webp"
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(1, 1))
+                Image.frombytes("RGB", (pix.width, pix.height), pix.samples).save(path, quality=88)
+                photos.append("/" + str(path.relative_to("public")))
             if lines:
                 size = max(s for s, v in lines)
                 heading = [v for s,v in lines if s >= size - 0.4]

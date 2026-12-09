@@ -29,6 +29,8 @@ files.mkdir(parents=True, exist_ok=True)
 schema = json.loads(Path("fields.json").read_text())
 defaults = {key: field["default"] for key, field in schema.items()}
 
+legacy_links = {"f5":"#inicio","f7":"#inicio","f9":"#conceptos","f11":"#experiencias","f13":"#contacto","f22":"/media/portafolio.pdf","f30":"https://wa.me/573024646764?text=Quiero%20consultar%20por%20Golden%20Luxe","f32":"https://wa.me/573024646764?text=Quiero%20consultar%20por%20White%20Sensation","f34":"/media/conceptos.pdf"}
+
 media_formats = {"f2": "f4", "f19": "f21", "f24": "f26", "f27": "f29"}
 
 def database():
@@ -41,7 +43,11 @@ with closing(database()) as conn, conn:
 def current():
     with closing(database()) as conn:
         revision, raw = conn.execute("SELECT revision,content FROM page WHERE id=1").fetchone()
-    return revision, defaults | json.loads(raw)
+    content = json.loads(raw)
+    for key, old in legacy_links.items():
+        if content.get(key) == old:
+            content.pop(key)
+    return revision, defaults | content
 
 @app.after_request
 def headers(response):
@@ -128,6 +134,8 @@ def editor():
         verify_csrf()
         session.clear()
         return redirect("/admin", code=303)
+    if request.args.get("modulo"):
+        return catalog_editor(request.args["modulo"])
     revision, values = current()
     def form(error=None, status=200):
         return render_template("editor.html", schema=schema, values=values, revision=revision,
@@ -186,3 +194,87 @@ def editor():
 @app.errorhandler(413)
 def too_large(error):
     return "Los archivos de una publicación deben sumar menos de 128 MB. Vuelve al panel y utiliza un archivo más pequeño o una URL HTTPS.", 413
+
+sections = {"conceptos": "Conceptos", "portafolio": "Portafolio", "experiencias": "Experiencias"}
+
+with closing(database()) as conn, conn:
+    conn.execute("CREATE TABLE IF NOT EXISTS catalog (id INTEGER PRIMARY KEY, section TEXT NOT NULL, position INTEGER NOT NULL, revision INTEGER NOT NULL, content TEXT NOT NULL)")
+    conn.execute("CREATE TABLE IF NOT EXISTS imports (name TEXT PRIMARY KEY)")
+    if conn.execute("INSERT OR IGNORE INTO imports VALUES ('catalogos-2026')").rowcount:
+        for section, records in json.loads(Path("catalogos.json").read_text()).items():
+            for position, record in enumerate(records, 1):
+                conn.execute("INSERT INTO catalog(section,position,revision,content) VALUES (?,?,0,?)",
+                             (section, position, json.dumps(record, ensure_ascii=False)))
+
+def catalog_rows(section):
+    with closing(database()) as conn:
+        rows = conn.execute("SELECT id,position,revision,content FROM catalog WHERE section=? ORDER BY position,id", (section,)).fetchall()
+    return [dict(json.loads(raw), id=key, position=position, revision=revision) for key,position,revision,raw in rows]
+
+@app.get("/<any(conceptos,portafolio,experiencias,contacto):section>")
+def module_page(section):
+    return render_template("module.html", section=section, sections=sections,
+                           records=catalog_rows(section), values=current()[1])
+
+def catalog_editor(section):
+    if section not in sections:
+        abort(404)
+    rows = catalog_rows(section)
+    key = request.args.get("ficha", "")
+    record = next((item for item in rows if str(item["id"]) == key), None)
+    if key and key != "nueva" and record is None:
+        abort(404)
+    entry = record or dict(title="", description="", photos=[], video="", quote="", client="", position=max((item["position"] for item in rows), default=0)+1, revision=0)
+    def form(error=None, status=200):
+        return render_template("catalog-editor.html", rows=rows, entry=entry, key=key, section=section,
+                               sections=sections, csrf=csrf(), error=error), status
+    if request.method == "GET":
+        return form()
+    verify_csrf()
+    if not key:
+        abort(400)
+    previous = request.form.get("revision", type=int)
+    saved = []
+    try:
+        with closing(database()) as conn, conn:
+            if request.form.get("accion") == "eliminar" and record:
+                result = conn.execute("DELETE FROM catalog WHERE id=? AND section=? AND revision=?", (record["id"], section, previous))
+            else:
+                entry = {name: request.form.get(name, "").strip() for name in ("title","description","video","quote","client")}
+                entry.update(position=request.form.get("position", type=int), revision=previous,
+                             photos=[url.strip() for url in request.form.get("photos","").splitlines() if url.strip()])
+                if not entry["title"] or not entry["position"] or not 1 <= entry["position"] <= 999999:
+                    raise ValueError("Completa el nombre y el orden de la ficha.")
+                for url in entry["photos"]:
+                    validate_url(url, "media")
+                if entry["video"]:
+                    validate_url(entry["video"], "media")
+                for field in ("photos_file","video_file"):
+                    for upload in request.files.getlist(field):
+                        if not upload.filename:
+                            continue
+                        filename = store_file(upload, "media")
+                        is_video = filename.endswith((".mp4",".webm"))
+                        if is_video != (field == "video_file"):
+                            raise ValueError("Selecciona fotos en la galería o un MP4 o WebM en el campo de video.")
+                        saved.append(files / filename)
+                        upload.save(saved[-1])
+                        if is_video:
+                            entry["video"] = "/archivos/" + filename
+                        else:
+                            entry["photos"].append("/archivos/" + filename)
+                raw = json.dumps({k:v for k,v in entry.items() if k not in ("revision","position")}, ensure_ascii=False)
+                if record:
+                    result = conn.execute("UPDATE catalog SET content=?,position=?,revision=revision+1 WHERE id=? AND section=? AND revision=?",
+                                          (raw, entry["position"], record["id"], section, previous))
+                else:
+                    result = conn.execute("INSERT INTO catalog (section,position,revision,content) VALUES (?,?,0,?)", (section,entry["position"],raw))
+            if result.rowcount != 1:
+                abort(409, "Otra sesión modificó la ficha. Recarga el editor.")
+    except Exception as error:
+        for target in saved:
+            target.unlink(missing_ok=True)
+        if isinstance(error, ValueError):
+            return form(str(error), 400)
+        raise
+    return redirect("/admin?modulo=" + section, code=303)

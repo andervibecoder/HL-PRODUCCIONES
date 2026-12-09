@@ -15,4 +15,6 @@ COPY templates/ templates/
 COPY public/ public/
 COPY --from=catalogs /catalog/public/media/conceptos public/media/conceptos
 COPY --from=catalogs /catalog/public/media/portafolio public/media/portafolio
+COPY verify_modules.py .
+RUN python verify_modules.py
 CMD ["sh","-c","exec gunicorn --bind 0.0.0.0:${PORT:-8080} --threads 4 --timeout 180 app:app"]

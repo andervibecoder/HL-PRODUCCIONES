@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% block body %}
+<h1>{{ sections[section] }}</h1>{% include 'editor-nav.html' %}
+<p><a href="/{{ section }}">Ver página publicada ↗</a></p>
+{% if key %}
+<p><a href="/admin?modulo={{ section }}">← Todas las fichas</a></p>
+<h2>{{ 'Nueva ficha' if key == 'nueva' else entry.title }}</h2>
+{% if error %}<p role="alert">{{ error }} Si elegiste archivos, vuelve a seleccionarlos.</p>{% endif %}
+<form method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ entry.revision }}">
+<label>Nombre <input name="title" required value="{{ entry.title }}"></label>
+<label>Descripción <textarea name="description" rows="6">{{ entry.description }}</textarea></label>
+<label>Orden de aparición <input name="position" type="number" min="1" max="999999" required value="{{ entry.position }}"></label>
+<label>Fotos en orden de aparición, una dirección por línea
+<textarea name="photos" rows="4">{{ entry.photos|join('\n') }}</textarea></label>
+<label>Añadir fotos a la galería <input type="file" multiple name="photos_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+{% if section == 'experiencias' %}
+<label>Dirección del video <input name="video" value="{{ entry.video }}"></label>
+<label>Subir video del evento (MP4 o WebM) <input type="file" name="video_file" accept="video/mp4,video/webm"></label>
+<label>Recomendación del cliente <textarea name="quote" rows="3">{{ entry.quote }}</textarea></label>
+<label>Nombre del cliente o marca <input name="client" value="{{ entry.client }}"></label>
+{% endif %}
+<button>Publicar ficha</button>
+</form>
+{% if key != 'nueva' %}<details><summary>Eliminar ficha</summary>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ entry.revision }}"><button name="accion" value="eliminar">Confirmar eliminación</button></form></details>{% endif %}
+{% else %}<a class="new-entry" href="/admin?modulo={{ section }}&amp;ficha=nueva">Crear ficha</a>
+<ol>{% for item in rows %}<li><a href="/admin?modulo={{ section }}&amp;ficha={{ item.id }}">{{ item.title }}</a></li>{% endfor %}</ol>{% endif %}{% endblock %}
