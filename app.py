@@ -50,6 +50,10 @@ def current():
     content = json.loads(raw)
     if content.get("f2") == "/media/marca.webp":
         content.pop("f2")
+    previous_defaults = {"f18":"Performance, vestuario y producción\npara eventos memorables.","f15":"https://wa.me/573024646764?text=Hola%2C%20quiero%20cotizar%20un%20evento.","f53":"High Level Producciones. Performance, vestuario y producción escénica para eventos. Explora nuestros conceptos y cotiza tu evento."}
+    for key, old in previous_defaults.items():
+        if content.get(key) == old:
+            content.pop(key)
     for key, old in legacy_links.items():
         if content.get(key) == old:
             content.pop(key)

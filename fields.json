@@ -87,7 +87,7 @@
     "group": "Portada",
     "label": "Destino · Cotizar evento",
     "kind": "link",
-    "default": "https://wa.me/573024646764?text=Hola%2C%20quiero%20cotizar%20un%20evento."
+    "default": "https://wa.me/573024646764?text=Hola%2C%20quiero%20cotizar%20un%20evento.%0AFecha%3A%20%0ACiudad%3A%20%0ATipo%20de%20evento%3A%20"
   },
   "f16": {
     "group": "Portada",
@@ -105,7 +105,7 @@
     "group": "Portada",
     "label": "Descripción",
     "kind": "text",
-    "default": "Performance, vestuario y producción\npara eventos memorables."
+    "default": "Shows y performances temáticos para eventos empresariales, celebraciones y grandes escenarios en Medellín y municipios cercanos."
   },
   "f19": {
     "group": "Escenario",
@@ -315,7 +315,7 @@
     "group": "Identidad",
     "label": "Descripción para buscadores",
     "kind": "text",
-    "default": "High Level Producciones. Performance, vestuario y producción escénica para eventos. Explora nuestros conceptos y cotiza tu evento."
+    "default": "Shows y performances temáticos para eventos empresariales, celebraciones y festivales en Medellín y municipios cercanos. Cotiza con High Level Producciones."
   },
   "f54": {
     "group": "Cabecera",
