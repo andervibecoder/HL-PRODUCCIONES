@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f2ece3">
+<meta name="description" content="{{ values['f53'] }}">
+<title>{{ values['f1'] }}</title>
+<link rel="stylesheet" href="/estilos.css">
+</head>
+<body id="inicio">
+<header><a href="{{ values['f5'] }}" aria-label="{{ values['f6'] }}">{% if values['f4'] == 'video' %}<video controls playsinline preload="metadata" class="marca" aria-label="{{ values['f3'] }}" src="{{ values['f2'] }}"></video>{% else %}<img class="marca" src="{{ values['f2'] }}" alt="{{ values['f3'] }}">{% endif %}</a>
+<nav aria-label="Principal"><a href="{{ values['f7'] }}">{{ values['f8'] }}</a><a href="{{ values['f9'] }}">{{ values['f10'] }}</a><a href="{{ values['f11'] }}">{{ values['f12'] }}</a><a href="{{ values['f13'] }}">{{ values['f14'] }}</a></nav></header>
+<main>
+<section class="intro"><h1>{{ values['f17'] }}</h1><div class="invitacion"><p>{{ values['f18'] }}</p><a class="boton" href="{{ values['f15'] }}">{{ values['f16'] }}</a></div></section>
+<div class="escena">{% if values['f21'] == 'video' %}<video controls playsinline preload="metadata" class="" aria-label="{{ values['f20'] }}" src="{{ values['f19'] }}"></video>{% else %}<img class="" src="{{ values['f19'] }}" alt="{{ values['f20'] }}">{% endif %}<a href="{{ values['f22'] }}">{{ values['f23'] }}</a></div>
+<section id="conceptos" class="conceptos"><h2>{{ values['f36'] }}</h2>
+<a class="concepto" href="{{ values['f30'] }}">{% if values['f26'] == 'video' %}<video controls playsinline preload="metadata" class="" aria-label="{{ values['f25'] }}" src="{{ values['f24'] }}"></video>{% else %}<img class="" src="{{ values['f24'] }}" alt="{{ values['f25'] }}">{% endif %}<span>{{ values['f31'] }}</span></a>
+<a class="concepto" href="{{ values['f32'] }}">{% if values['f29'] == 'video' %}<video controls playsinline preload="metadata" class="" aria-label="{{ values['f28'] }}" src="{{ values['f27'] }}"></video>{% else %}<img class="" src="{{ values['f27'] }}" alt="{{ values['f28'] }}">{% endif %}<span>{{ values['f33'] }}</span></a>
+<a class="texto-link" href="{{ values['f34'] }}">{{ values['f35'] }}</a></section>
+<section class="experiencias" id="experiencias"><h2>{{ values['f37'] }}</h2><dl>
+<div><dt>{{ values['f38'] }}</dt><dd>{{ values['f39'] }}</dd></div>
+<div><dt>{{ values['f40'] }}</dt><dd>{{ values['f41'] }}</dd></div>
+<div><dt>{{ values['f42'] }}</dt><dd>{{ values['f43'] }}</dd></div>
+<div><dt>{{ values['f44'] }}</dt><dd>{{ values['f45'] }}</dd></div>
+</dl></section></main>
+<footer id="contacto"><h2>{{ values['f52'] }}</h2><div><a href="{{ values['f46'] }}">{{ values['f47'] }}</a><a href="{{ values['f48'] }}">{{ values['f49'] }}</a><a href="{{ values['f50'] }}">{{ values['f51'] }}</a><a href="/admin">Administrar</a></div></footer>
+</body></html>

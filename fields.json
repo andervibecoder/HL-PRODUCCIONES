@@ -1,0 +1,320 @@
+{
+  "f1": {
+    "group": "Identidad",
+    "label": "Título de la pestaña",
+    "kind": "text",
+    "default": "High Level Producciones | Experiencias escénicas"
+  },
+  "f2": {
+    "group": "Cabecera",
+    "label": "Archivo de la marca",
+    "kind": "media",
+    "default": "/media/marca.webp"
+  },
+  "f3": {
+    "group": "Cabecera",
+    "label": "Descripción de la marca",
+    "kind": "text",
+    "default": "High Level Producciones"
+  },
+  "f4": {
+    "group": "Cabecera",
+    "label": "Formato de la marca",
+    "kind": "type",
+    "default": "imagen"
+  },
+  "f5": {
+    "group": "Cabecera",
+    "label": "Destino · Marca",
+    "kind": "link",
+    "default": "#inicio"
+  },
+  "f6": {
+    "group": "Cabecera",
+    "label": "Etiqueta accesible",
+    "kind": "text",
+    "default": "High Level Producciones, inicio"
+  },
+  "f7": {
+    "group": "Cabecera",
+    "label": "Destino · Inicio",
+    "kind": "link",
+    "default": "#inicio"
+  },
+  "f8": {
+    "group": "Cabecera",
+    "label": "Texto · Inicio",
+    "kind": "text",
+    "default": "Inicio"
+  },
+  "f9": {
+    "group": "Cabecera",
+    "label": "Destino · Conceptos",
+    "kind": "link",
+    "default": "#conceptos"
+  },
+  "f10": {
+    "group": "Cabecera",
+    "label": "Texto · Conceptos",
+    "kind": "text",
+    "default": "Conceptos"
+  },
+  "f11": {
+    "group": "Cabecera",
+    "label": "Destino · Experiencias",
+    "kind": "link",
+    "default": "#experiencias"
+  },
+  "f12": {
+    "group": "Cabecera",
+    "label": "Texto · Experiencias",
+    "kind": "text",
+    "default": "Experiencias"
+  },
+  "f13": {
+    "group": "Cabecera",
+    "label": "Destino · Contacto",
+    "kind": "link",
+    "default": "#contacto"
+  },
+  "f14": {
+    "group": "Cabecera",
+    "label": "Texto · Contacto",
+    "kind": "text",
+    "default": "Contacto"
+  },
+  "f15": {
+    "group": "Portada",
+    "label": "Destino · Cotizar evento",
+    "kind": "link",
+    "default": "https://wa.me/573024646764?text=Hola%2C%20quiero%20cotizar%20un%20evento."
+  },
+  "f16": {
+    "group": "Portada",
+    "label": "Texto · Cotizar evento",
+    "kind": "text",
+    "default": "Cotizar evento"
+  },
+  "f17": {
+    "group": "Portada",
+    "label": "Titular",
+    "kind": "text",
+    "default": "Una experiencia\nfuera de lo común."
+  },
+  "f18": {
+    "group": "Portada",
+    "label": "Descripción",
+    "kind": "text",
+    "default": "Performance, vestuario y producción\npara eventos memorables."
+  },
+  "f19": {
+    "group": "Escenario",
+    "label": "Archivo de la escena",
+    "kind": "media",
+    "default": "/media/escena.webp"
+  },
+  "f20": {
+    "group": "Escenario",
+    "label": "Descripción de la escena",
+    "kind": "text",
+    "default": "Tres artistas bajo luces doradas, con un vestido de grandes alas en el centro del escenario."
+  },
+  "f21": {
+    "group": "Escenario",
+    "label": "Formato de la escena",
+    "kind": "type",
+    "default": "imagen"
+  },
+  "f22": {
+    "group": "Escenario",
+    "label": "Destino · Ver portafolio ↗",
+    "kind": "link",
+    "default": "/media/portafolio.pdf"
+  },
+  "f23": {
+    "group": "Escenario",
+    "label": "Texto · Ver portafolio ↗",
+    "kind": "text",
+    "default": "Ver portafolio ↗"
+  },
+  "f24": {
+    "group": "Conceptos",
+    "label": "Archivo de Golden Luxe",
+    "kind": "media",
+    "default": "/media/golden-luxe.webp"
+  },
+  "f25": {
+    "group": "Conceptos",
+    "label": "Descripción de Golden Luxe",
+    "kind": "text",
+    "default": ""
+  },
+  "f26": {
+    "group": "Conceptos",
+    "label": "Formato de Golden Luxe",
+    "kind": "type",
+    "default": "imagen"
+  },
+  "f27": {
+    "group": "Conceptos",
+    "label": "Archivo de White Sensation",
+    "kind": "media",
+    "default": "/media/white-sensation.webp"
+  },
+  "f28": {
+    "group": "Conceptos",
+    "label": "Descripción de White Sensation",
+    "kind": "text",
+    "default": ""
+  },
+  "f29": {
+    "group": "Conceptos",
+    "label": "Formato de White Sensation",
+    "kind": "type",
+    "default": "imagen"
+  },
+  "f30": {
+    "group": "Conceptos",
+    "label": "Destino · Golden Luxe",
+    "kind": "link",
+    "default": "https://wa.me/573024646764?text=Quiero%20consultar%20por%20Golden%20Luxe"
+  },
+  "f31": {
+    "group": "Conceptos",
+    "label": "Nombre del concepto",
+    "kind": "text",
+    "default": "Golden Luxe"
+  },
+  "f32": {
+    "group": "Conceptos",
+    "label": "Destino · White Sensation",
+    "kind": "link",
+    "default": "https://wa.me/573024646764?text=Quiero%20consultar%20por%20White%20Sensation"
+  },
+  "f33": {
+    "group": "Conceptos",
+    "label": "Nombre del concepto",
+    "kind": "text",
+    "default": "White Sensation"
+  },
+  "f34": {
+    "group": "Conceptos",
+    "label": "Destino · Ver catálogo →",
+    "kind": "link",
+    "default": "/media/conceptos.pdf"
+  },
+  "f35": {
+    "group": "Conceptos",
+    "label": "Texto · Ver catálogo →",
+    "kind": "text",
+    "default": "Ver catálogo →"
+  },
+  "f36": {
+    "group": "Conceptos",
+    "label": "Título de sección",
+    "kind": "text",
+    "default": "Encuentra tu concepto"
+  },
+  "f37": {
+    "group": "Experiencias",
+    "label": "Título de sección",
+    "kind": "text",
+    "default": "Experiencias"
+  },
+  "f38": {
+    "group": "Experiencias",
+    "label": "Experiencia",
+    "kind": "text",
+    "default": "Shows y performances"
+  },
+  "f39": {
+    "group": "Experiencias",
+    "label": "Descripción de la experiencia",
+    "kind": "text",
+    "default": "Danza aérea, batucadas y coreografías creadas para tu evento."
+  },
+  "f40": {
+    "group": "Experiencias",
+    "label": "Experiencia",
+    "kind": "text",
+    "default": "Activaciones de marca"
+  },
+  "f41": {
+    "group": "Experiencias",
+    "label": "Descripción de la experiencia",
+    "kind": "text",
+    "default": "Personajes itinerantes y experiencias para lanzamientos de producto."
+  },
+  "f42": {
+    "group": "Experiencias",
+    "label": "Experiencia",
+    "kind": "text",
+    "default": "Música en vivo"
+  },
+  "f43": {
+    "group": "Experiencias",
+    "label": "Descripción de la experiencia",
+    "kind": "text",
+    "default": "Solistas, bandas y DJ sets que acompañan cada momento."
+  },
+  "f44": {
+    "group": "Experiencias",
+    "label": "Experiencia",
+    "kind": "text",
+    "default": "Arquitectura escénica"
+  },
+  "f45": {
+    "group": "Experiencias",
+    "label": "Descripción de la experiencia",
+    "kind": "text",
+    "default": "Tarimas, iluminación y diseño sonoro para transformar el espacio."
+  },
+  "f46": {
+    "group": "Contacto",
+    "label": "Destino · WhatsApp",
+    "kind": "link",
+    "default": "https://wa.me/573024646764"
+  },
+  "f47": {
+    "group": "Contacto",
+    "label": "Texto · WhatsApp",
+    "kind": "text",
+    "default": "WhatsApp"
+  },
+  "f48": {
+    "group": "Contacto",
+    "label": "Destino · Correo",
+    "kind": "link",
+    "default": "mailto:hlproduccionesco@gmail.com"
+  },
+  "f49": {
+    "group": "Contacto",
+    "label": "Texto · Correo",
+    "kind": "text",
+    "default": "Correo"
+  },
+  "f50": {
+    "group": "Contacto",
+    "label": "Destino · Instagram",
+    "kind": "link",
+    "default": "https://www.instagram.com/hlproducciones.co/"
+  },
+  "f51": {
+    "group": "Contacto",
+    "label": "Texto · Instagram",
+    "kind": "text",
+    "default": "Instagram"
+  },
+  "f52": {
+    "group": "Contacto",
+    "label": "Título de sección",
+    "kind": "text",
+    "default": "Hablemos de tu evento."
+  },
+  "f53": {
+    "group": "Identidad",
+    "label": "Descripción para buscadores",
+    "kind": "text",
+    "default": "High Level Producciones. Performance, vestuario y producción escénica para eventos. Explora nuestros conceptos y cotiza tu evento."
+  }
+}

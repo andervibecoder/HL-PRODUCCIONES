@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block body %}<h1>Acceso de administrador</h1><form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Clave de administración<input type="password" name="clave" required autocomplete="current-password"></label>{% if error %}<p role="alert">{{ error }}</p>{% endif %}<button>Entrar</button></form>{% endblock %}

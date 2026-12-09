@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block body %}
+<h1>Contenido de la web</h1><form method="post" action="/admin/salir"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="simple">Cerrar sesión</button></form>
+<p>Edita una sección y pulsa «Publicar cambios». Para reemplazar un archivo, súbelo o pega su dirección HTTPS. Al subir una imagen o un video, el formato se detecta automáticamente. Para un video por URL, selecciona «Video» y pega el enlace directo al MP4 o WebM. Los PDF se pueden subir como destino de un botón. Máximo 128 MB por publicación.</p>
+{% if error %}<p role="alert">{{ error }}</p>{% elif published %}<p role="status">Cambios publicados.</p>{% endif %}
+<form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+{% for group in ['Identidad','Cabecera','Portada','Escenario','Conceptos','Experiencias','Contacto'] %}<details><summary>{{ group }}</summary>
+{% for key, f in schema.items() if f.group == group %}<label>{{ f.label }}
+{% if f.kind == 'type' %}<select name="{{ key }}">{% for t in ['imagen','video'] %}<option value="{{ t }}" {% if values[key]==t %}selected{% endif %}>{{ t|capitalize }}</option>{% endfor %}</select>
+{% elif f.kind=='text' %}<textarea name="{{ key }}" maxlength="4000" rows="2">{{ values[key] }}</textarea>
+{% else %}<input type="text" name="{{ key }}" value="{{ values[key] }}"></label><label class="upload">Subir archivo para «{{ f.label }}»<input type="file" name="{{ key }}_file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm{% if f.kind=='link' %},application/pdf{% endif %}">{% endif %}</label>
+{% endfor %}</details>{% endfor %}<button>Publicar cambios</button></form>{% endblock %}
