@@ -13,3 +13,5 @@ header nav{flex-wrap:wrap}.module{padding:clamp(28px,5vw,88px) 4.6vw;max-width:1
 .portfolio-arrows{position:absolute;z-index:2;top:50%;bottom:auto;left:1rem;right:1rem;width:auto;margin:0;display:flex;justify-content:space-between;align-items:center;pointer-events:none}.portfolio-arrows button{pointer-events:auto}.portfolio-arrows output{background:#17130ddd;color:#fff}@media(max-width:700px){.portfolio-arrows{position:absolute;top:140px;left:.75rem;right:.75rem;width:auto}}
 
 .portfolio-arrows button:first-child{order:0}
+
+.portfolio-arrows{top:50%;transform:translateY(-50%)}.portfolio-arrows button{min-width:44px;min-height:44px;transition:transform .2s,box-shadow .2s}.portfolio-arrows button:hover:not(:disabled){transform:scale(1.08);box-shadow:0 4px 14px #0009}.portfolio-arrows button:focus-visible{outline:3px solid #fff;outline-offset:3px}@media(max-width:700px){.portfolio-arrows{top:50%}}
