@@ -222,6 +222,17 @@ with closing(database()) as conn, conn:
                 conn.execute("INSERT INTO catalog(section,position,revision,content) VALUES (?,?,0,?)",
                              (section, position, json.dumps(record, ensure_ascii=False)))
 
+# Remove the specific original brochure pages requested for the public portfolio.
+with closing(database()) as conn, conn:
+    if conn.execute("INSERT OR IGNORE INTO imports VALUES ('portafolio-ajuste-2026')").rowcount:
+        original_pages = {1: "PORTAFOLIO ARTÍSTICO", 3: "NUESTRAS COLECCIONES",
+                          7: "ARQUITECTURA ESCÉNICA", 8: "NUESTROS CLIENTES",
+                          11: "CONECTA CON NOSOTROS"}
+        rows = conn.execute("SELECT id, position, content FROM catalog WHERE section='portafolio'").fetchall()
+        for record_id, position, raw in rows:
+            if json.loads(raw).get("title", "").strip() == original_pages.get(position):
+                conn.execute("DELETE FROM catalog WHERE id=?", (record_id,))
+
 def catalog_rows(section):
     with closing(database()) as conn:
         rows = conn.execute("SELECT id,position,revision,content FROM catalog WHERE section=? ORDER BY position,id", (section,)).fetchall()

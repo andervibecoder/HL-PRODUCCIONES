@@ -3,3 +3,5 @@ header nav{flex-wrap:wrap}.module{padding:clamp(28px,5vw,88px) 4.6vw;max-width:1
 .photos video{height:auto;max-height:76vh;align-self:center;object-fit:contain;background:#000}
 
 .search-label{display:grid;gap:.4rem;max-width:30rem;margin-top:1.5rem}.search-label input{font:inherit;padding:.7rem;border:1px solid #a59885;background:#fffdf9}.module [data-search-status]{margin:.4rem 0}
+
+.catalog{position:relative}.portfolio-arrows{position:absolute;z-index:2;top:50%;left:1rem;right:1rem;display:flex;justify-content:space-between;pointer-events:none}.portfolio-arrows button{pointer-events:auto;box-shadow:0 2px 8px #0008}

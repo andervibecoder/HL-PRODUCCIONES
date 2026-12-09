@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as directory:
         page = client.get(route)
         assert page.status_code == 200, route
         assert b'class="site-header"' in page.data and b'class="site-footer"' in page.data, route
-    for section, count in (("conceptos",38),("portafolio",11)):
+    for section, count in (("conceptos",38),("portafolio",6)):
         rows = catalog_rows(section)
         assert len(rows) == count
         for row in rows:
