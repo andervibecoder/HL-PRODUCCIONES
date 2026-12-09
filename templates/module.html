@@ -12,10 +12,7 @@
 {% if records %}
 <div class="catalog" data-carousel>
 {% if section == 'conceptos' %}<label class="search-label">Buscar temática <input type="search" data-search placeholder="Escribe el nombre de una temática"></label><p data-search-status aria-live="polite"></p>{% endif %}
-<div class="tools"><label>Ir a una ficha <select data-jump>{% for record in records %}<option value="{{ loop.index0 }}">{{ record.title }}</option>{% endfor %}</select></label>
-<div>{% if records|length > 1 and section != "portafolio" %}<button type="button" data-step="-1" aria-label="Ficha anterior">←</button>
-<button type="button" data-step="1" aria-label="Ficha siguiente">→</button>{% endif %}</div></div>
-{% if section == 'portafolio' and records|length > 1 %}<div class="portfolio-arrows"><button type="button" data-step="-1" aria-label="Ficha anterior">←</button><button type="button" data-step="1" aria-label="Ficha siguiente">→</button></div>{% endif %}
+{% if records|length > 1 %}<div class="portfolio-arrows"><button type="button" data-step="-1" aria-label="Ficha anterior">←</button><button type="button" data-step="1" aria-label="Ficha siguiente">→</button><output aria-live="polite"></output></div>{% endif %}
 <div class="track cards" data-track tabindex="0" aria-label="Fichas de {{ section }}">
 {% for record in records %}<article class="card" id="ficha-{{ record.id }}">
 {% if record.photos or record.video %}<div class="gallery" data-carousel>
