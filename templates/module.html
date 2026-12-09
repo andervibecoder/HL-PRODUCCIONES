@@ -11,7 +11,7 @@
 <h1>{{ {'conceptos':values.f10, 'experiencias':values.f12, 'portafolio':values.f54}[section] }}</h1>
 {% if records %}
 <div class="catalog" data-carousel>
-{% if records|length > 1 %}<div class="portfolio-arrows"><button type="button" data-step="-1" aria-label="Ficha anterior">←</button><button type="button" data-step="1" aria-label="Ficha siguiente">→</button><output aria-live="polite"></output></div>{% endif %}
+{% if records|length > 1 %}<div class="portfolio-arrows"><button type="button" data-step="-1" aria-label="Ficha anterior">←</button><button type="button" data-step="1" aria-label="Ficha siguiente">→</button></div>{% endif %}
 <div class="track cards" data-track tabindex="0" aria-label="Fichas de {{ section }}">
 {% for record in records %}<article class="card" id="ficha-{{ record.id }}">
 {% if record.photos or record.video %}<div class="gallery" data-carousel>
