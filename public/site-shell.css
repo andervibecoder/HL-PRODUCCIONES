@@ -4,3 +4,5 @@
 .site-header .marca{display:block;width:clamp(175px,23vw,370px);mix-blend-mode:normal}.site-header .marca-original{filter:grayscale(1) contrast(1.6) invert(1);mix-blend-mode:screen}
 .site-footer{padding-block:clamp(40px,5vw,84px)}.site-footer h2{font:italic clamp(34px,4vw,72px)/1.1 Georgia,serif;margin:0}
 @media(max-width:700px){.site-header,.site-footer{flex-direction:column;align-items:flex-start;gap:1rem}.site-header nav{justify-content:flex-start}.site-header .marca{width:196px}}
+
+.site-header .marca{width:auto;max-width:190px;height:90px;object-fit:contain}.site-header .marca[src="/media/logo-hl-2026.png"]{mix-blend-mode:screen}@media(max-width:700px){.site-header .marca{height:72px;width:auto}}

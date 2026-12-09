@@ -5,7 +5,7 @@
 <body>{% include 'site-header.html' %}<main class="module">
 {% if section == 'contacto' %}
 <h1>{{ values.f52 }}</h1><p class="lead">{{ values.f55 }}</p>
-<div class="channels">{% for dest,label in [('f46','f47'),('f48','f49'),('f50','f51')] %}
+<div class="channels">{% for dest,label in [('f46','f47'),('f50','f51')] %}
 <a href="{{ values[dest] }}"><strong>{{ values[label] }}</strong><span>{{ values[dest]|replace('mailto:','')|replace('https://wa.me/', '+')|replace('https://www.instagram.com/','@')|trim('/') }}</span></a>{% endfor %}</div>
 {% else %}
 <h1>{{ {'conceptos':values.f10, 'experiencias':values.f12, 'portafolio':values.f54}[section] }}</h1>

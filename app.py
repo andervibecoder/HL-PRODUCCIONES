@@ -48,6 +48,8 @@ def current():
     with closing(database()) as conn:
         revision, raw = conn.execute("SELECT revision,content FROM page WHERE id=1").fetchone()
     content = json.loads(raw)
+    if content.get("f2") == "/media/marca.webp":
+        content.pop("f2")
     for key, old in legacy_links.items():
         if content.get(key) == old:
             content.pop(key)
