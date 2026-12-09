@@ -233,10 +233,16 @@ with closing(database()) as conn, conn:
             if json.loads(raw).get("title", "").strip() == original_pages.get(position):
                 conn.execute("DELETE FROM catalog WHERE id=?", (record_id,))
 
+concept_categories = {"Oriental Mystic":"Culturas y tradiciones","Alma Africana":"Culturas y tradiciones","Mexicano":"Culturas y tradiciones","Egipcio":"Culturas y tradiciones","Carnaval de Mascaras (Venecia)":"Carnavales","Carnaval de Río (Samba)":"Carnavales","Carnaval de Barranquilla":"Carnavales","Carnaval de las Flores":"Carnavales","Las Vegas":"Espectáculo y cabaret","Mouling Rouge":"Espectáculo y cabaret","Gogo Dancers":"Espectáculo y cabaret","Sexy Style":"Espectáculo y cabaret","Cabaret":"Espectáculo y cabaret","Burlesque":"Espectáculo y cabaret","Charleston (Años 40s)":"Épocas","Rock and roll (Años 60s)":"Épocas","Disco (Años 70s)":"Épocas","Old West (Vaqueras)":"Épocas","Tulum Prestige":"Lujo y elegancia","Golden Luxe":"Lujo y elegancia","White Sensation":"Lujo y elegancia","Luxury Velvet":"Lujo y elegancia","Neón Party":"Fiesta y música","Festival Electrónico (Coachella)":"Fiesta y música","Tropical (Salsa, Bachata, Urbano)":"Fiesta y música","Elementum (Aire)":"Naturaleza y fantasía","Elementum (Agua)":"Naturaleza y fantasía","Elementum (Tierra)":"Naturaleza y fantasía","Elementum (Fuego)":"Naturaleza y fantasía","Tribal Spirit":"Naturaleza y fantasía","Hadas":"Naturaleza y fantasía","Baywatch":"Naturaleza y fantasía","Paraíso Tropical":"Naturaleza y fantasía","Galáctico":"Fantasía y temporadas","Circus":"Fantasía y temporadas","Halloween":"Fantasía y temporadas","Navidad":"Fantasía y temporadas","Futbolera (Sport heritage)":"Deportes"}
+
 def catalog_rows(section):
     with closing(database()) as conn:
         rows = conn.execute("SELECT id,position,revision,content FROM catalog WHERE section=? ORDER BY position,id", (section,)).fetchall()
-    return [dict(json.loads(raw), id=key, position=position, revision=revision) for key,position,revision,raw in rows]
+    records = [dict(json.loads(raw), id=key, position=position, revision=revision) for key,position,revision,raw in rows]
+    if section == "conceptos":
+        for record in records:
+            record["category"] = record.get("category") or concept_categories.get(record.get("title"), "Otros")
+    return records
 
 @app.get("/<any(conceptos,portafolio,experiencias,contacto):section>")
 def module_page(section):
@@ -268,7 +274,7 @@ def catalog_editor(section):
             if request.form.get("accion") == "eliminar" and record:
                 result = conn.execute("DELETE FROM catalog WHERE id=? AND section=? AND revision=?", (record["id"], section, previous))
             else:
-                entry = {name: request.form.get(name, "").strip() for name in ("title","description","video","quote","client","button_text","button_url")}
+                entry = {name: request.form.get(name, "").strip() for name in ("title","description","video","quote","client","button_text","button_url","category")}
                 entry.update(position=request.form.get("position", type=int), revision=previous,
                              photos=[url.strip() for url in request.form.get("photos","").splitlines() if url.strip()])
                 if not entry["title"] or not entry["position"] or not 1 <= entry["position"] <= 999999:

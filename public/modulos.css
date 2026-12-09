@@ -15,3 +15,5 @@ header nav{flex-wrap:wrap}.module{padding:clamp(28px,5vw,88px) 4.6vw;max-width:1
 .portfolio-arrows button:first-child{order:0}
 
 .portfolio-arrows{top:50%;transform:translateY(-50%)}.portfolio-arrows button{min-width:44px;min-height:44px;transition:transform .2s,box-shadow .2s}.portfolio-arrows button:hover:not(:disabled){transform:scale(1.08);box-shadow:0 4px 14px #0009}.portfolio-arrows button:focus-visible{outline:3px solid #fff;outline-offset:3px}@media(max-width:700px){.portfolio-arrows{top:50%}}
+
+.catalog-stage{position:relative}.cards>[hidden]{display:none}.category-filters{display:flex;gap:.5rem;overflow-x:auto;padding:.25rem 0 1rem;scrollbar-width:thin}.module .category-filters button{flex:none;min-height:38px;padding:.45rem 1rem;background:transparent;color:#30251a;border:1px solid #b69a65;border-radius:999px;font-size:.9rem}.module .category-filters button[aria-pressed="true"]{background:#d3b366;color:#11100e}.module .category-filters button:focus-visible{outline:3px solid #835a33;outline-offset:2px}

@@ -10,10 +10,10 @@
 {% else %}
 <h1>{{ {'conceptos':values.f10, 'experiencias':values.f12, 'portafolio':values.f54}[section] }}</h1>
 {% if records %}
-<div class="catalog" data-carousel>
+<div class="catalog" data-carousel>{% if section == 'conceptos' %}<div class="category-filters" role="group" aria-label="Filtrar temáticas"><button type="button" data-category="" aria-pressed="true">Todas</button>{% for category in records|map(attribute='category')|unique|sort %}<button type="button" data-category="{{ category }}" aria-pressed="false">{{ category }}</button>{% endfor %}</div>{% endif %}<div class="catalog-stage">
 {% if records|length > 1 %}<div class="portfolio-arrows"><button type="button" data-step="-1" aria-label="Ficha anterior">←</button><button type="button" data-step="1" aria-label="Ficha siguiente">→</button></div>{% endif %}
 <div class="track cards" data-track tabindex="0" aria-label="Fichas de {{ section }}">
-{% for record in records %}<article class="card" id="ficha-{{ record.id }}">
+{% for record in records %}<article class="card" id="ficha-{{ record.id }}" data-category-name="{{ record.get('category', '') }}">
 {% if record.photos or record.video %}<div class="gallery" data-carousel>
 <div class="track photos" data-track tabindex="0" aria-label="Galería de {{ record.title }}">
 {% if record.video %}<video controls playsinline preload="metadata" aria-label="{{ record.title }}" src="{{ record.video }}"></video>{% endif %}
@@ -22,7 +22,7 @@
 <div class="copy"><h2>{{ record.title }}</h2><p>{{ record.description }}</p>
 {% if record.quote %}<blockquote>«{{ record.quote }}»{% if record.client %}<cite>{{ record.client }}</cite>{% endif %}</blockquote>{% endif %}
 {% if record.get('button_url') %}<a class="texto-link" href="{{ record.button_url }}">{{ record.get('button_text') or 'Consultar' }} →</a>{% elif values.f46.startswith('https://wa.me/') and '?' not in values.f46 %}<a class="texto-link" href="{{ values.f46 }}?text={{ ('Hola, quiero información sobre ' ~ record.title ~ '.\nFecha: \nCiudad: \nTipo de evento: ')|urlencode }}">{{ record.get('button_text') or 'Consultar por WhatsApp' }} →</a>{% else %}<a class="texto-link" href="/contacto">{{ record.get("button_text") or values.f14 }} →</a>{% endif %}</div></article>{% endfor %}
-</div></div>
+</div></div></div>
 {% elif section == 'experiencias' %}<p class="lead">Próximamente, videos de nuestros eventos y recomendaciones de clientes.</p>
 <dl>{% for t,d in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}<div><dt>{{ values[t] }}</dt><dd>{{ values[d] }}</dd></div>{% endfor %}</dl>
 {% else %}<p>Próximamente publicaremos nuevas fichas.</p>{% endif %}
