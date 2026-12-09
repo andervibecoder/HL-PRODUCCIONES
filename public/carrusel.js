@@ -23,15 +23,3 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
   refresh();
 }
 
-const search = document.querySelector('[data-search]');
-if (search) {
-  const track = document.querySelector('.cards');
-  const cards = Array.from(track.children);
-  const status = document.querySelector('[data-search-status]');
-  search.addEventListener('input', () => {
-    const query = search.value.trim().toLocaleLowerCase('es');
-    const index = cards.findIndex(card => card.querySelector('h2').textContent.toLocaleLowerCase('es').includes(query));
-    status.textContent = query && index < 0 ? 'No encontramos esa temática.' : '';
-    if (index >= 0 && query) track.scrollTo({left: index * track.clientWidth, behavior: 'smooth'});
-  });
-}
