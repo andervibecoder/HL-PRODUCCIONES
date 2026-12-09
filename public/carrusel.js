@@ -22,3 +22,19 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
   track.addEventListener('scroll', refresh, {passive: true});
   refresh();
 }
+
+const search = document.querySelector('[data-search]');
+if (search) {
+  const jump = document.querySelector('[data-jump]');
+  const status = document.querySelector('[data-search-status]');
+  const options = Array.from(jump.options);
+  search.addEventListener('input', () => {
+    const query = search.value.trim().toLocaleLowerCase('es');
+    const match = options.find(option => option.text.toLocaleLowerCase('es').includes(query));
+    status.textContent = query && !match ? 'No encontramos esa temática.' : '';
+    if (match && query) {
+      jump.selectedIndex = options.indexOf(match);
+      jump.dispatchEvent(new Event('change'));
+    }
+  });
+}
