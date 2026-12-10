@@ -3,6 +3,7 @@ import os
 import re
 import secrets
 import sqlite3
+import zipfile
 import tempfile
 from pathlib import Path
 from io import BytesIO
@@ -37,9 +38,18 @@ with tempfile.TemporaryDirectory() as directory:
     assert visitor.post("/contacto/solicitud", data=lead).status_code == 403
     lead["csrf"] = public_csrf
     assert visitor.post("/contacto/solicitud", data=dict(lead, email="inválido")).status_code == 400
+    mail_variables = {
+        "HL_RESEND_API_KEY": "test-key", "HL_LEAD_MAIL_FROM": "sender@example.com",
+        "HL_LEAD_MAIL_TO": "recipient@example.com",
+    }
+    os.environ.update(mail_variables)
     confirmation = visitor.post("/contacto/solicitud", data=lead, follow_redirects=True)
     assert "Recibimos tu solicitud" in confirmation.get_data(as_text=True)
     assert visitor.post("/contacto/solicitud", data=lead).status_code == 303
+    with sqlite3.connect(Path(directory) / "contenido.sqlite") as queued:
+        assert queued.execute("SELECT submission FROM lead_mail").fetchall() == [(submission,)]
+    for key in mail_variables:
+        os.environ.pop(key)
     for section, count in (("conceptos",38),("portafolio",6)):
         rows = catalog_rows(section)
         assert len(rows) == count
@@ -53,7 +63,9 @@ with tempfile.TemporaryDirectory() as directory:
     assert client.get("/admin/solicitudes/nuevas").json["count"] == 1
     backup = client.get("/admin/solicitudes/respaldo")
     backup_path = Path(directory) / "test-backup.sqlite"
-    backup_path.write_bytes(backup.data)
+    with zipfile.ZipFile(BytesIO(backup.data)) as bundle:
+        assert bundle.testzip() is None
+        backup_path.write_bytes(bundle.read("contenido.sqlite"))
     backup.close()
     with sqlite3.connect(backup_path) as snapshot:
         assert snapshot.execute("SELECT count(*) FROM leads").fetchone()[0] == 1
@@ -62,6 +74,13 @@ with tempfile.TemporaryDirectory() as directory:
     assert client.get("/admin/solicitudes/nuevas").json["count"] == 0
     assert inbox.get_data(as_text=True).count("Consulta de prueba") == 1
     assert inbox.headers["Cache-Control"] == "no-store"
+    with client.session_transaction() as admin:
+        lead_csrf = admin["csrf"]
+    assert client.post("/admin/solicitudes/1/estado", data={"status": "contactada"}).status_code == 403
+    assert client.post("/admin/solicitudes/1/estado", data={"csrf": lead_csrf, "status": "contactada"}).status_code == 303
+    assert b"Consulta de prueba" in client.get("/admin/solicitudes?estado=contactada").data
+    assert b"Consulta de prueba" not in client.get("/admin/solicitudes?estado=nueva").data
+    assert b"srcset=" in client.get("/conceptos").data
     for path in ("/conceptos", "/portafolio"):
         assert b'<nav class="portfolio-arrows"' in client.get(path).data
     for route in ("/", "/conceptos", "/portafolio", "/experiencias", "/contacto"):
@@ -93,14 +112,26 @@ with tempfile.TemporaryDirectory() as directory:
         assert result.json["offset"] == offset + len(block)
         if offset == 0:
             assert client.post(chunk_url+"0", data=block, headers={"X-CSRF-Token":csrf}).json["offset"] == len(block)
-    response = client.post(url, data=dict(csrf=csrf, carga=token, position="1", title="Evento de prueba", quote="Testimonio de prueba", client="Cliente de prueba", photos_file=(BytesIO(Path("public/media/escena.webp").read_bytes()),"evento.webp")))
+    response = client.post(url, data=dict(csrf=csrf, carga=token, position="1", title="Evento de prueba", photo_alt="Artista durante el evento", quote="Testimonio de prueba", client="Cliente de prueba", photos_file=(BytesIO(Path("public/media/escena.webp").read_bytes()),"evento.webp")))
     assert response.status_code == 303
     experiences = client.get("/experiencias").get_data(as_text=True)
     assert "Testimonio de prueba" in experiences and 'class="experience-cards"' in experiences
     row = catalog_rows("experiencias")[0]
+    assert 'alt="Artista durante el evento"' in experiences
     video = client.get(row["video"], headers={"Range":"bytes=0-11"})
     assert video.status_code == 206 and video.data == block[:12]
     assert video.headers["Content-Range"].endswith("/" + str(total))
+    restored = Path(directory) / "restore"
+    response = client.get("/admin/solicitudes/respaldo")
+    with zipfile.ZipFile(BytesIO(response.data)) as bundle:
+        bundle.extractall(restored)
+    response.close()
+    with sqlite3.connect(restored / "contenido.sqlite") as snapshot:
+        assert snapshot.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert snapshot.execute("SELECT count(*) FROM leads").fetchone()[0] == 1
+        assert snapshot.execute("SELECT count(*) FROM catalog WHERE section='experiencias'").fetchone()[0] == 1
+    assert (restored / row["video"].lstrip("/")).stat().st_size == total
+    assert (restored / row["photos"][0].lstrip("/")).read_bytes() == Path("public/media/escena.webp").read_bytes()
     url = f"/admin?modulo=experiencias&ficha={row['id']}"
     assert client.get(url).status_code == 200
     assert client.post(url, data=dict(csrf=csrf, revision=row["revision"], accion="eliminar")).status_code == 303

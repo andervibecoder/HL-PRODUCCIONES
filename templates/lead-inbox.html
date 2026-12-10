@@ -1,17 +1,41 @@
 {% extends 'base.html' %}
 {% block body %}
 <h1>Solicitudes de cotización</h1>
-<p><a href="{{ url_for('download_backup') }}">Descargar respaldo de la base de datos</a></p>
+<p><a href="{{ url_for('download_backup') }}">Descargar respaldo del contenido (ZIP)</a></p>
+{% if not email_enabled %}<p>El envío de avisos por correo está pendiente de configuración.</p>{% endif %}
+<form method="get">
+  <label>Filtrar por estado
+    <select name="estado">
+      <option value="">Todas</option>
+      {% for key, label in lead_statuses.items() %}
+      <option value="{{ key }}"{% if key == status_filter %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button>Filtrar</button>
+</form>
 <p><a href="{{ url_for('module_page', section='contacto', _anchor='solicitud') }}">Volver a Contacto</a></p>
-{% if request.args.get('antes') %}<p><a href="{{ url_for('lead_inbox') }}">Ver las más recientes</a></p>{% endif %}
+{% if request.args.get('antes') %}<p><a href="{{ url_for('lead_inbox', estado=status_filter) }}">Ver las más recientes</a></p>{% endif %}
 {% for item in leads %}
 <details>
-  <summary>{{ item.name }} · {{ item.created_at[:10] }}</summary>
+  <summary>{{ item.name }} · {{ item.created_at[:10] }} · {{ lead_statuses[item.current_status] }}</summary>
   <p><a href="mailto:{{ item.email|urlencode }}">{{ item.email }}</a>{% if item.phone %} · {{ item.phone }}{% endif %}</p>
   {% if item.city %}<p>Ciudad · {{ item.city }}</p>{% endif %}
   {% if item.event_date %}<p>Fecha del evento · {{ item.event_date }}</p>{% endif %}
   <p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ item.message }}</p>
+  <form method="post" action="{{ url_for('update_lead_status', lead_id=item.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="filter" value="{{ status_filter or '' }}">
+    <label>Estado de la solicitud
+      <select name="status">
+        {% for key, label in lead_statuses.items() %}
+        <option value="{{ key }}"{% if key == item.current_status %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button>Guardar estado</button>
+  </form>
 </details>
 {% else %}<p>Aún no hay solicitudes.</p>{% endfor %}
-{% if next_page %}<p><a href="{{ url_for('lead_inbox', antes=next_page) }}">Ver solicitudes anteriores</a></p>{% endif %}
+{% if next_page %}<p><a href="{{ url_for('lead_inbox', antes=next_page, estado=status_filter) }}">Ver solicitudes anteriores</a></p>{% endif %}
 {% endblock %}

@@ -21,11 +21,12 @@
 {% if records|length > 1 %}<nav class="portfolio-arrows" aria-label="Navegación de fichas"><button type="button" data-step="-1" aria-label="Ficha anterior">←</button><button type="button" data-step="1" aria-label="Ficha siguiente">→</button><output aria-live="polite"></output></nav>{% endif %}
 <div class="track cards" data-track tabindex="0" aria-label="Fichas de {{ section }}">
 {% endif %}
-{% for record in records %}<article class="card" id="ficha-{{ record.id }}" data-category-name="{{ record.get('category', '') }}">
+{% for record in records %}{% set first_card = loop.first %}<article class="card" id="ficha-{{ record.id }}" data-category-name="{{ record.get('category', '') }}">
 {% if record.photos or record.video %}<div class="gallery" data-carousel>
 <div class="track photos" data-track tabindex="0" aria-label="Galería de {{ record.title }}">
 {% if record.video %}<video controls playsinline preload="metadata" aria-label="{{ record.title }}" src="{{ record.video }}"></video>{% endif %}
-{% for url in record.photos %}<img src="{{ url }}{% if url.startswith('/media/conceptos/') or url.startswith('/media/portafolio/') %}?calidad=2{% endif %}" loading="lazy" alt="{{ record.title }} · foto {{ loop.index }}">{% endfor %}</div>
+{% set descriptions = record.get('photo_alt') or [] %}
+{% for url in record.photos %}{% set variants = photo_srcset(url) %}<img src="{{ url }}{% if url.startswith('/media/conceptos/') or url.startswith('/media/portafolio/') %}?calidad=2{% endif %}" {% if variants %}srcset="{{ variants }}" sizes="{% if section == 'experiencias' %}(max-width: 760px) 90vw, 45vw{% else %}(max-width: 700px) 80vw, 37vw{% endif %}"{% endif %} {% if first_card and loop.first and not record.video %}fetchpriority="high"{% else %}loading="lazy"{% endif %} alt="{{ (descriptions[loop.index0] if loop.index0 < descriptions|length else '') or (record.title ~ ' · foto ' ~ loop.index) }}">{% endfor %}</div>
 {% if record.photos|length + (1 if record.video else 0) > 1 %}<div class="gallery-tools"><button type="button" data-step="-1" aria-label="Imagen anterior">←</button>{% if section != "conceptos" %}<output aria-live="polite"></output>{% endif %}<button type="button" data-step="1" aria-label="Imagen siguiente">→</button></div>{% endif %}</div>{% endif %}
 <div class="copy"{% if section != "experiencias" %} data-scroll-copy tabindex="0" role="group" aria-labelledby="titulo-ficha-{{ record.id }}"{% endif %}>{{ edit_link('Editar ficha', url_for('editor', en_pagina=1, modulo=section, ficha=record.id)) }}<h2 id="titulo-ficha-{{ record.id }}">{{ record.title }}</h2><p>{{ record.description }}</p>
 {% if record.quote %}<blockquote>«{{ record.quote }}»{% if record.client %}<cite>{{ record.client }}</cite>{% endif %}</blockquote>{% endif %}

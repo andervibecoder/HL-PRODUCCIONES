@@ -176,3 +176,12 @@ header nav{flex-wrap:wrap}.module{padding:clamp(28px,5vw,88px) 4.6vw;max-width:1
   .catalog-panel .card { grid-template-rows: 15rem minmax(0, 1fr) 1.8rem; }
   .catalog-panel .copy:first-child { grid-row: 1 / -2; }
 }
+
+.catalog-panel .portfolio-arrows output {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.catalog-panel .portfolio-arrows button { flex: none; }

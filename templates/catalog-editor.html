@@ -14,6 +14,8 @@
 {% if section == 'conceptos' %}<label>Categoría <input name="category" value="{{ entry.get('category', '') }}" placeholder="Ej. Carnavales"></label>{% endif %}<label>Orden de aparición <input name="position" type="number" min="1" max="999999" required value="{{ entry.position }}"></label>
 <label>Fotos en orden de aparición, una dirección por línea. Cambia el orden de las líneas o elimina una para retirarla
 <textarea name="photos" rows="4">{{ entry.photos|join('\n') }}</textarea></label>
+<label>Descripción accesible de cada foto, una por línea y en el mismo orden. Deja una línea vacía para usar el título de la ficha.
+<textarea name="photo_alt" rows="4">{{ entry.get('photo_alt', [])|join('\n') }}</textarea></label>
 <label>Añadir fotos a la galería <input type="file" multiple name="photos_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
 {% if section == 'experiencias' %}
 <label>Dirección del video <input name="video" value="{{ entry.video }}"></label>

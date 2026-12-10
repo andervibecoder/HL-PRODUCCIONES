@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import tempfile
+import zipfile
 import os
 import secrets
 import sqlite3
@@ -18,6 +19,8 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 
 from flask import Flask, Response, abort, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from PIL import Image, UnidentifiedImageError
+
+from lead_mail import mail_config
 
 app = Flask(__name__, static_folder="public", static_url_path="")
 password = os.environ["HL_ADMIN_PASSWORD"]
@@ -54,6 +57,17 @@ with closing(database()) as conn, conn:
     """)
     conn.execute("CREATE INDEX IF NOT EXISTS request_limits_expires ON request_limits(expires)")
     conn.execute("""
+        CREATE TABLE IF NOT EXISTS lead_followup (
+            lead_id INTEGER PRIMARY KEY, status TEXT NOT NULL
+                CHECK (status IN ('nueva', 'contactada', 'cerrada'))
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS lead_mail (
+            submission TEXT PRIMARY KEY, queued INTEGER NOT NULL
+        )
+    """)
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS leads (
             id INTEGER PRIMARY KEY,
             submission TEXT NOT NULL UNIQUE,
@@ -83,6 +97,15 @@ def current():
     return revision, defaults | content
 
 app.jinja_env.globals["site_values"] = lambda: current()[1]
+
+# Variant names are generated from the bundled images during the build.
+variant_sources = {}
+for variant in Path("public/media").glob("*/*.variant-*.webp"):
+    original, width = variant.stem.rsplit(".variant-", 1)
+    source = "/" + str((variant.parent / (original + ".webp")).relative_to("public"))
+    variant_sources.setdefault(source, []).append(f"/{variant.relative_to('public')} {width}w")
+
+app.jinja_env.globals["photo_srcset"] = lambda url: ", ".join(variant_sources.get(url, ()))
 
 @app.after_request
 def headers(response):
@@ -385,13 +408,37 @@ def submit_lead():
                              lead_error="Se alcanzó el límite de envíos. Intenta de nuevo en unos minutos."), 429, {"Retry-After": str(wait)}
     if not request.form.get("company_website"):
         with closing(database()) as conn, conn:
-            conn.execute("""
+            inserted = conn.execute("""
                 INSERT INTO leads (submission, name, email, phone, city, event_date, message)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(submission) DO NOTHING
             """, (token, *lead.values()))
+            if inserted.rowcount and mail_config():
+                conn.execute("INSERT INTO lead_mail VALUES (?, ?)", (token, int(time.time())))
     session["lead_sent"] = True
     return redirect(url_for("module_page", section="contacto", _anchor="solicitud"), code=303)
+
+
+lead_statuses = {"nueva": "Nueva", "contactada": "Contactada", "cerrada": "Cerrada"}
+
+
+@app.post("/admin/solicitudes/<int:lead_id>/estado")
+def update_lead_status(lead_id):
+    if not session.get("admin"):
+        abort(401)
+    verify_csrf()
+    status = request.form.get("status")
+    if status not in lead_statuses:
+        abort(400)
+    with closing(database()) as conn, conn:
+        result = conn.execute("""
+            INSERT INTO lead_followup (lead_id, status)
+            SELECT id, ? FROM leads WHERE id = ?
+            ON CONFLICT(lead_id) DO UPDATE SET status = excluded.status
+        """, (status, lead_id))
+        if not result.rowcount:
+            abort(404)
+    return redirect(url_for("lead_inbox", estado=request.form.get("filter") or None), code=303)
 
 
 @app.get("/admin/solicitudes")
@@ -399,15 +446,23 @@ def lead_inbox():
     if not session.get("admin"):
         return redirect(url_for("editor"))
     before = request.args.get("antes", type=int)
+    status = request.args.get("estado")
+    if status not in lead_statuses:
+        status = None
     with closing(database()) as conn:
         conn.row_factory = sqlite3.Row
         rows = conn.execute("""
-            SELECT id, created_at, name, email, phone, city, event_date, message
-            FROM leads WHERE (? IS NULL OR id < ?) ORDER BY id DESC LIMIT 51
-        """, (before, before)).fetchall()
-    if before is None and rows:
+            SELECT id, created_at, name, email, phone, city, event_date, message,
+                   COALESCE(status, 'nueva') AS current_status
+            FROM leads LEFT JOIN lead_followup ON lead_id = leads.id
+            WHERE (? IS NULL OR id < ?)
+              AND (? IS NULL OR COALESCE(status, 'nueva') = ?)
+            ORDER BY id DESC LIMIT 51
+        """, (before, before, status, status)).fetchall()
+    if before is None and status in (None, "nueva") and rows:
         session["lead_seen_id"] = max(session.get("lead_seen_id", 0), rows[0]["id"])
-    return render_template("lead-inbox.html", leads=rows[:50],
+    return render_template("lead-inbox.html", leads=rows[:50], status_filter=status,
+                           lead_statuses=lead_statuses, csrf=csrf(), email_enabled=bool(mail_config()),
                            next_page=rows[49]["id"] if len(rows) > 50 else None)
 
 @app.get("/admin/solicitudes/nuevas")
@@ -433,10 +488,32 @@ def download_backup():
             with target:
                 target.execute("PRAGMA secure_delete=ON")
                 target.execute("DELETE FROM request_limits")
-        download = snapshot.open("rb")
+                target.execute("DELETE FROM lead_mail")
+            records = target.execute("SELECT content, 1 FROM page UNION ALL SELECT content, 0 FROM catalog")
+            referenced = set()
+            for raw, is_page in records:
+                keys = [key for key, spec in schema.items() if spec["kind"] in ("media", "link")] if is_page else ("photos", "video", "button_url")
+                record = json.loads(raw)
+                for key in keys:
+                    value = record.get(key)
+                    candidates = value if isinstance(value, list) else [value]
+                    for url in candidates:
+                        if isinstance(url, str) and url.startswith("/archivos/"):
+                            name = urlsplit(url).path.removeprefix("/archivos/")
+                            if name and name == Path(name).name and name not in (".", ".."):
+                                referenced.add(name)
+        bundle = Path(directory) / "hl-contenido.zip"
+        with zipfile.ZipFile(bundle, mode="w") as archive:
+            archive.write(snapshot, "contenido.sqlite", compress_type=zipfile.ZIP_DEFLATED)
+            for name in sorted(referenced):
+                source_file = files / name
+                if not source_file.is_file():
+                    abort(409, "Falta un archivo del contenido. Revisa los archivos publicados antes de descargar el respaldo.")
+                archive.write(source_file, f"archivos/{name}")
+        download = bundle.open("rb")
         try:
-            return send_file(download, as_attachment=True, mimetype="application/vnd.sqlite3",
-                             download_name=f"hl-contenido-{date.today().isoformat()}.sqlite")
+            return send_file(download, as_attachment=True, mimetype="application/zip",
+                             download_name=f"hl-contenido-{date.today().isoformat()}.zip")
         except Exception:
             download.close()
             raise
@@ -472,6 +549,10 @@ def catalog_editor(section):
                              photos=[url.strip() for url in request.form.get("photos","").splitlines() if url.strip()])
                 if not entry["title"] or not entry["position"] or not 1 <= entry["position"] <= 999999:
                     raise ValueError("Completa el nombre y el orden de la ficha.")
+                if "photo_alt" in request.form:
+                    entry["photo_alt"] = [line.strip()[:300] for line in request.form["photo_alt"].splitlines()]
+                elif record:
+                    entry["photo_alt"] = record.get("photo_alt", [])
                 for url in entry["photos"]:
                     validate_url(url, "media")
                 if entry["video"]:
