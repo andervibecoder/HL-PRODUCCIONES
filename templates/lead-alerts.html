@@ -1,0 +1,5 @@
+<div class="lead-alerts" data-lead-alerts data-url="{{ url_for('new_leads') }}">
+  <a href="{{ url_for('lead_inbox') }}">Solicitudes <span role="status" data-lead-count></span></a>
+  <button type="button" data-lead-enable hidden>Activar avisos</button>
+</div>
+<script src="{{ url_for('static', filename='lead-alerts.js') }}" defer></script>

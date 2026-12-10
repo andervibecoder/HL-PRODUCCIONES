@@ -20,6 +20,13 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
   for (const btn of buttons) btn.addEventListener('click', () => go(current() + Number(btn.dataset.step)));
   if (jump) jump.addEventListener('change', () => go(jump.selectedIndex));
   track.addEventListener('scroll', refresh, {passive: true});
+  track.addEventListener('keydown', event => {
+    if (event.target !== track || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const direction = {ArrowLeft: -1, ArrowRight: 1}[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    go(current() + direction);
+  });
   for (const filter of local('[data-category]')) {
     filter.addEventListener('click', () => {
       for (const card of track.children) card.hidden = !!filter.dataset.category && card.dataset.categoryName !== filter.dataset.category;
@@ -31,3 +38,11 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
   refresh();
 }
 
+
+for (const copy of document.querySelectorAll('[data-scroll-copy]')) {
+  const hint = copy.nextElementSibling;
+  const updateHint = () => { hint.hidden = copy.scrollHeight <= copy.clientHeight + 1; };
+  const observer = new ResizeObserver(updateHint);
+  observer.observe(copy);
+  for (const child of copy.children) observer.observe(child);
+}

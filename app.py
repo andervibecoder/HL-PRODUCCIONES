@@ -5,6 +5,7 @@ import time
 import hashlib
 import hmac
 import json
+import tempfile
 import os
 import secrets
 import sqlite3
@@ -13,8 +14,9 @@ from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
+from xml.etree.ElementTree import Element, SubElement, tostring
 
-from flask import Flask, abort, redirect, render_template, request, send_from_directory, session, url_for
+from flask import Flask, Response, abort, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from PIL import Image, UnidentifiedImageError
 
 app = Flask(__name__, static_folder="public", static_url_path="")
@@ -30,6 +32,7 @@ if os.getenv("RAILWAY_ENVIRONMENT_ID") and not os.path.ismount(data):
     raise RuntimeError("El volumen de contenido debe estar montado.")
 files = data / "archivos"
 files.mkdir(parents=True, exist_ok=True)
+public_origin = os.getenv("HL_PUBLIC_URL", "https://hl-producciones-production.up.railway.app").rstrip("/")
 schema = json.loads(Path("fields.json").read_text())
 defaults = {key: field["default"] for key, field in schema.items()}
 
@@ -43,6 +46,13 @@ def database():
 with closing(database()) as conn, conn:
     conn.execute("CREATE TABLE IF NOT EXISTS page (id INTEGER PRIMARY KEY, revision INTEGER, content TEXT)")
     conn.execute("INSERT OR IGNORE INTO page VALUES (1, 0, '{}')")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS request_limits (
+            action TEXT NOT NULL, visitor TEXT NOT NULL, attempts INTEGER NOT NULL,
+            expires INTEGER NOT NULL, PRIMARY KEY (action, visitor)
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS request_limits_expires ON request_limits(expires)")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS leads (
             id INTEGER PRIMARY KEY,
@@ -87,7 +97,7 @@ def headers(response):
 
 @app.get("/")
 def home():
-    return render_template("home.html", values=current()[1])
+    return render_template("home.html", values=current()[1], canonical=public_origin + url_for("home"))
 
 @app.get("/archivos/<name>")
 def uploaded(name):
@@ -106,6 +116,29 @@ def verify_csrf():
     if not session.get("csrf") or not secrets.compare_digest(session["csrf"], request.form.get("csrf", "")):
         abort(403)
 
+def reserve_request(action, maximum, seconds):
+    address = request.remote_addr or "desconocida"
+    if os.getenv("RAILWAY_ENVIRONMENT_ID"):
+        address = request.headers.get("X-Real-IP") or address
+    visitor = hmac.digest(app.secret_key, address.encode(), "sha256").hex()
+    now = int(time.time())
+    with closing(database()) as conn, conn:
+        conn.execute("DELETE FROM request_limits WHERE expires <= ?", (now,))
+        result = conn.execute("""
+            INSERT INTO request_limits (action, visitor, attempts, expires)
+            VALUES (?, ?, 1, ?)
+            ON CONFLICT(action, visitor) DO UPDATE SET attempts = attempts + 1
+            WHERE attempts < ?
+        """, (action, visitor, now + seconds, maximum))
+        if result.rowcount == 1:
+            return 0
+        expires, = conn.execute(
+            "SELECT expires FROM request_limits WHERE action = ? AND visitor = ?",
+            (action, visitor),
+        ).fetchone()
+        return expires - now
+
+
 @app.get("/admin/acceso")
 def old_login():
     return redirect("/admin", code=302)
@@ -114,6 +147,10 @@ def login():
     error = None
     if request.method == "POST":
         verify_csrf()
+        wait = reserve_request("login", 5, 15 * 60)
+        if wait:
+            return render_template("login.html", csrf=csrf(),
+                                   error="Demasiados intentos. Intenta de nuevo en unos minutos."), 429, {"Retry-After": str(wait)}
         if hmac.compare_digest(request.form.get("clave", "").encode(), password.encode()):
             session.clear()
             session.permanent = True
@@ -275,9 +312,34 @@ def catalog_rows(section):
             record["category"] = record.get("category") or concept_categories.get(record.get("title"), "Otros")
     return records
 
+page_descriptions = {
+    "conceptos": "Explora las temáticas, el vestuario y los espectáculos de High Level Producciones para eventos.",
+    "portafolio": "Conoce el portafolio artístico de High Level Producciones, con colecciones, performances y producción escénica.",
+    "experiencias": "Mira eventos producidos por High Level Producciones y conoce las experiencias de sus clientes.",
+    "contacto": "Solicita una cotización para tu evento con High Level Producciones. Cuéntanos qué tienes en mente.",
+}
+
+
+@app.get("/sitemap.xml")
+def sitemap():
+    entries = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    paths = [url_for("home"), *(url_for("module_page", section=section) for section in page_descriptions)]
+    for path in paths:
+        SubElement(SubElement(entries, "url"), "loc").text = public_origin + path
+    return Response(tostring(entries, encoding="utf-8", xml_declaration=True), mimetype="application/xml")
+
+
+@app.get("/robots.txt")
+def robots():
+    return Response(f"User-agent: *\nDisallow: /admin\nSitemap: {public_origin}/sitemap.xml\n",
+                    mimetype="text/plain")
+
+
 def render_module(section, **context):
     return render_template("module.html", section=section, sections=sections,
-                           records=catalog_rows(section), values=current()[1], **context)
+                           records=catalog_rows(section), values=current()[1],
+                           page_description=page_descriptions[section],
+                           canonical=public_origin + url_for("module_page", section=section), **context)
 
 
 @app.get("/<any(conceptos,portafolio,experiencias,contacto):section>")
@@ -290,6 +352,7 @@ def module_page(section):
 
 @app.post("/contacto/solicitud")
 def submit_lead():
+    request.max_content_length = 32 * 1024
     verify_csrf()
     limits = {"name": 120, "email": 254, "phone": 40, "city": 120,
               "event_date": 10, "message": 2000}
@@ -316,6 +379,10 @@ def submit_lead():
     if error:
         return render_module("contacto", lead=lead, lead_token=token, lead_error=error,
                              lead_permission=request.form.get("permission") == "yes"), 400
+    wait = reserve_request("lead", 8, 10 * 60)
+    if wait:
+        return render_module("contacto", lead=lead, lead_token=token, lead_permission=True,
+                             lead_error="Se alcanzó el límite de envíos. Intenta de nuevo en unos minutos."), 429, {"Retry-After": str(wait)}
     if not request.form.get("company_website"):
         with closing(database()) as conn, conn:
             conn.execute("""
@@ -338,8 +405,42 @@ def lead_inbox():
             SELECT id, created_at, name, email, phone, city, event_date, message
             FROM leads WHERE (? IS NULL OR id < ?) ORDER BY id DESC LIMIT 51
         """, (before, before)).fetchall()
+    if before is None and rows:
+        session["lead_seen_id"] = max(session.get("lead_seen_id", 0), rows[0]["id"])
     return render_template("lead-inbox.html", leads=rows[:50],
                            next_page=rows[49]["id"] if len(rows) > 50 else None)
+
+@app.get("/admin/solicitudes/nuevas")
+def new_leads():
+    if not session.get("admin"):
+        abort(401)
+    with closing(database()) as conn:
+        count, latest = conn.execute(
+            "SELECT COUNT(*), COALESCE(MAX(id), 0) FROM leads WHERE id > ?",
+            (session.get("lead_seen_id", 0),),
+        ).fetchone()
+    return {"count": count, "latest": latest}
+
+
+@app.get("/admin/solicitudes/respaldo")
+def download_backup():
+    if not session.get("admin"):
+        abort(401)
+    with tempfile.TemporaryDirectory() as directory:
+        snapshot = Path(directory) / "contenido.sqlite"
+        with closing(database()) as source, closing(sqlite3.connect(snapshot)) as target:
+            source.backup(target)
+            with target:
+                target.execute("PRAGMA secure_delete=ON")
+                target.execute("DELETE FROM request_limits")
+        download = snapshot.open("rb")
+        try:
+            return send_file(download, as_attachment=True, mimetype="application/vnd.sqlite3",
+                             download_name=f"hl-contenido-{date.today().isoformat()}.sqlite")
+        except Exception:
+            download.close()
+            raise
+
 
 def catalog_editor(section):
     if section not in sections:

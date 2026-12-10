@@ -2,6 +2,7 @@
 import os
 import re
 import secrets
+import sqlite3
 import tempfile
 from pathlib import Path
 from io import BytesIO
@@ -19,7 +20,13 @@ with tempfile.TemporaryDirectory() as directory:
         assert b'>Inicio</a>' not in page.data, route
         assert page.status_code == 200, route
         assert b'class="site-header"' in page.data and b'class="site-footer"' in page.data, route
+    assert b"/contacto#solicitud" in client.get("/").data
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.status_code == 200 and sitemap.data.count(b"<loc>") == 5
+    assert b"Sitemap:" in client.get("/robots.txt").data
     visitor = app.test_client()
+    assert visitor.get("/admin/solicitudes/respaldo").status_code == 401
+    assert visitor.get("/admin/solicitudes/nuevas").status_code == 401
     assert visitor.get("/admin/solicitudes").status_code == 302
     contact = visitor.get("/contacto").get_data(as_text=True)
     submission = re.search(r'name="submission" value="([a-f0-9]+)"', contact)[1]
@@ -43,7 +50,16 @@ with tempfile.TemporaryDirectory() as directory:
         csrf = session["csrf"]
     assert client.post("/admin", data={"csrf":csrf,"clave":os.environ["HL_ADMIN_PASSWORD"]}).status_code == 303
     assert client.get("/admin?modulo=experiencias&ficha=nueva").status_code == 200
+    assert client.get("/admin/solicitudes/nuevas").json["count"] == 1
+    backup = client.get("/admin/solicitudes/respaldo")
+    backup_path = Path(directory) / "test-backup.sqlite"
+    backup_path.write_bytes(backup.data)
+    backup.close()
+    with sqlite3.connect(backup_path) as snapshot:
+        assert snapshot.execute("SELECT count(*) FROM leads").fetchone()[0] == 1
+        assert snapshot.execute("SELECT count(*) FROM request_limits").fetchone()[0] == 0
     inbox = client.get("/admin/solicitudes")
+    assert client.get("/admin/solicitudes/nuevas").json["count"] == 0
     assert inbox.get_data(as_text=True).count("Consulta de prueba") == 1
     assert inbox.headers["Cache-Control"] == "no-store"
     for path in ("/conceptos", "/portafolio"):
@@ -89,4 +105,16 @@ with tempfile.TemporaryDirectory() as directory:
     assert client.get(url).status_code == 200
     assert client.post(url, data=dict(csrf=csrf, revision=row["revision"], accion="eliminar")).status_code == 303
     assert not catalog_rows("experiencias")
+    limited = app.test_client()
+    limited.get("/admin")
+    with limited.session_transaction() as failed_session:
+        failed_csrf = failed_session["csrf"]
+    login_data = {"csrf": failed_csrf, "clave": "clave incorrecta"}
+    for _ in range(5):
+        assert limited.post("/admin", data=login_data, environ_overrides={"REMOTE_ADDR": "192.0.2.1"}).status_code == 401
+    locked = limited.post("/admin", data=login_data, environ_overrides={"REMOTE_ADDR": "192.0.2.1"})
+    assert locked.status_code == 429 and int(locked.headers["Retry-After"]) > 0
+    for _ in range(8):
+        assert visitor.post("/contacto/solicitud", data=lead, environ_overrides={"REMOTE_ADDR": "192.0.2.2"}).status_code == 303
+    assert visitor.post("/contacto/solicitud", data=lead, environ_overrides={"REMOTE_ADDR": "192.0.2.2"}).status_code == 429
     print("Verificados 38 conceptos, 11 fichas de portafolio, navegación, acceso y publicación.")

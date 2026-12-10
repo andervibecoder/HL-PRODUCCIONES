@@ -156,3 +156,23 @@ header nav{flex-wrap:wrap}.module{padding:clamp(28px,5vw,88px) 4.6vw;max-width:1
   .catalog-panel .copy:only-child { grid-row: 1 / -1; }
   .catalog-panel .gallery { width: 85%; margin: .75rem auto 0; }
 }
+
+.intro-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1rem; }
+.intro-actions > a:not(.boton) { text-decoration: underline; text-underline-offset: .25em; }
+
+.catalog-panel .card { grid-template-rows: minmax(0, 1fr) 1.8rem; }
+.catalog-panel .copy:first-child { grid-column: 1 / -1; }
+.card-scroll-hint {
+  grid-column: 1 / -1;
+  grid-row: -2 / -1;
+  align-self: center;
+  text-align: center;
+  color: #e7c596;
+  padding-inline: .5rem;
+  font-size: .8rem;
+}
+
+@media (max-width: 700px) {
+  .catalog-panel .card { grid-template-rows: 15rem minmax(0, 1fr) 1.8rem; }
+  .catalog-panel .copy:first-child { grid-row: 1 / -2; }
+}

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f2ece3">
 <meta name="description" content="{{ values['f53'] }}">
+<link rel="canonical" href="{{ canonical }}">
 <title>{{ values['f1'] }}</title>
 <link rel="stylesheet" href="/estilos.css">
 <link rel="stylesheet" href="/modulos.css">
@@ -14,7 +15,7 @@
 <main>
 {% from 'edit-link.html' import edit_link %}
 {{ edit_link('Editar portada', url_for('editor', en_pagina=1, grupo='Portada')) }}
-<section class="intro"><h1>{{ values['f17'] }}</h1><div class="invitacion"><p>{{ values['f18'] }}</p><a class="boton" href="{{ values['f15'] }}">{{ values['f16'] }}</a></div></section>
+<section class="intro"><h1>{{ values['f17'] }}</h1><div class="invitacion"><p>{{ values['f18'] }}</p><div class="intro-actions"><a class="boton" href="{{ url_for('module_page', section='contacto', _anchor='solicitud') }}">{{ values['f16'] }}</a><a href="{{ values['f15'] }}">{{ 'WhatsApp' if values['f15'].startswith('https://wa.me/') else 'Otra forma de cotizar' }}</a></div></div></section>
 {{ edit_link('Editar escena', url_for('editor', en_pagina=1, grupo='Escenario')) }}
 <div class="escena">{% if values['f21'] == 'video' %}<video controls playsinline preload="metadata" class="" aria-label="{{ values['f20'] }}" src="{{ values['f19'] }}"></video>{% else %}<img class="" src="{{ values['f19'] }}" alt="{{ values['f20'] }}">{% endif %}<a href="{{ values['f22'] }}">{{ values['f23'] }}</a></div>
 {{ edit_link('Editar destacados de conceptos', url_for('editor', en_pagina=1, grupo='Conceptos')) }}

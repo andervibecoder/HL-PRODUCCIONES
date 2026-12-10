@@ -4,7 +4,7 @@
 {% if request.endpoint in ('home', 'module_page') and session.get('admin') %}
 {% from 'edit-link.html' import edit_link %}
 <div class="live-edit-bar">
-  <a class="live-edit-link" href="{{ url_for('lead_inbox') }}">Solicitudes</a>
+  {% include 'lead-alerts.html' %}
   {{ edit_link('Editar cabecera', url_for('editor', en_pagina=1, grupo='Cabecera')) }}
   {{ edit_link('Editar datos del sitio', url_for('editor', en_pagina=1, grupo='Identidad')) }}
   <form method="post" action="{{ url_for('editor') }}">
@@ -13,4 +13,8 @@
   </form>
   <span role="status" data-live-status hidden></span>
 </div>
+{% endif %}
+
+{% if request.endpoint not in ('home', 'module_page') and session.get('admin') %}
+<div class="lead-admin-bar">{% include 'lead-alerts.html' %}</div>
 {% endif %}

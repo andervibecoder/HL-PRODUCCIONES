@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block body %}
 <h1>Solicitudes de cotización</h1>
+<p><a href="{{ url_for('download_backup') }}">Descargar respaldo de la base de datos</a></p>
 <p><a href="{{ url_for('module_page', section='contacto', _anchor='solicitud') }}">Volver a Contacto</a></p>
 {% if request.args.get('antes') %}<p><a href="{{ url_for('lead_inbox') }}">Ver las más recientes</a></p>{% endif %}
 {% for item in leads %}
