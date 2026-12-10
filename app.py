@@ -777,8 +777,9 @@ def download_backup():
                 referenced.update(content_files(json.loads(raw), page_media_fields if is_page else card_media_fields))
             history = target.execute("SELECT scope, snapshot FROM publication_history")
             for scope, raw in history:
-                snapshot = json.loads(raw)
-                names = content_files(snapshot, page_media_fields) if scope == "page" else content_files(snapshot["content"], card_media_fields)
+                version = json.loads(raw)
+                names = (content_files(version, page_media_fields) if scope == "page"
+                         else content_files(version["content"], card_media_fields))
                 referenced.update(name for name in names if (files / name).is_file())
         bundle = Path(directory) / "hl-contenido.zip"
         with zipfile.ZipFile(bundle, mode="w") as archive:
