@@ -29,12 +29,28 @@ with tempfile.TemporaryDirectory() as directory:
     assert visitor.get("/admin/solicitudes/respaldo").status_code == 401
     assert visitor.get("/admin/solicitudes/nuevas").status_code == 401
     assert visitor.get("/admin/solicitudes").status_code == 302
-    contact = visitor.get("/contacto").get_data(as_text=True)
+    origin_card = catalog_rows("conceptos")[1]
+    card_id = origin_card["id"]
+    share = visitor.get(f"/conceptos?ficha={card_id}")
+    assert share.status_code == 200
+    assert f'data-selected-card="ficha-{card_id}"' in share.get_data(as_text=True)
+    assert f'/conceptos?ficha={card_id}' in share.get_data(as_text=True)
+    assert b'property="og:image"' in share.data
+    assert visitor.get(f"/portafolio?ficha={card_id}").status_code == 404
+    for event in ("view", "quote"):
+        assert visitor.post("/catalogo/actividad", data={"ficha": card_id, "evento": event},
+                            headers={"Sec-Fetch-Site": "same-origin"}).status_code == 204
+    assert visitor.post("/catalogo/actividad", data={"ficha": card_id, "evento": "view"},
+                        headers={"Sec-Fetch-Site": "cross-site"}).status_code == 204
+    assert visitor.get("/admin/metricas").status_code == 302
+    assert visitor.get("/admin/historial").status_code == 302
+    contact = visitor.get(f"/contacto?ficha={card_id}").get_data(as_text=True)
+    assert f'name="ficha" value="{card_id}"' in contact
     submission = re.search(r'name="submission" value="([a-f0-9]+)"', contact)[1]
     with visitor.session_transaction() as public_session:
         public_csrf = public_session["csrf"]
     lead = dict(submission=submission, name="Consulta de prueba", email="contacto@example.com",
-                message="Un evento en Bogotá", permission="yes")
+                message="Un evento en Bogotá", permission="yes", ficha=str(card_id))
     assert visitor.post("/contacto/solicitud", data=lead).status_code == 403
     lead["csrf"] = public_csrf
     assert visitor.post("/contacto/solicitud", data=dict(lead, email="inválido")).status_code == 400
@@ -48,6 +64,8 @@ with tempfile.TemporaryDirectory() as directory:
     assert visitor.post("/contacto/solicitud", data=lead).status_code == 303
     with sqlite3.connect(Path(directory) / "contenido.sqlite") as queued:
         assert queued.execute("SELECT submission FROM lead_mail").fetchall() == [(submission,)]
+        assert queued.execute("SELECT card_id FROM lead_source").fetchall() == [(card_id,)]
+        assert queued.execute("SELECT views, clicks, submissions FROM card_metrics").fetchall() == [(1, 1, 1)]
     for key in mail_variables:
         os.environ.pop(key)
     for section, count in (("conceptos",38),("portafolio",6)):
@@ -74,10 +92,17 @@ with tempfile.TemporaryDirectory() as directory:
     assert client.get("/admin/solicitudes/nuevas").json["count"] == 0
     assert inbox.get_data(as_text=True).count("Consulta de prueba") == 1
     assert inbox.headers["Cache-Control"] == "no-store"
+    assert f'/conceptos?ficha={card_id}' in inbox.get_data(as_text=True)
+    assert client.get("/admin/metricas").status_code == 200
+    assert b"contacto@example.com" not in client.get("/admin/metricas").data
     with client.session_transaction() as admin:
         lead_csrf = admin["csrf"]
     assert client.post("/admin/solicitudes/1/estado", data={"status": "contactada"}).status_code == 403
-    assert client.post("/admin/solicitudes/1/estado", data={"csrf": lead_csrf, "status": "contactada"}).status_code == 303
+    assert client.post("/admin/solicitudes/1/estado", data={"csrf": lead_csrf, "status": "contactada", "revision": 0,
+                     "note": "Confirmó por teléfono", "contacted_on": "2026-12-01"}).status_code == 303
+    assert client.post("/admin/solicitudes/1/estado",
+                       data={"csrf": lead_csrf, "status": "cerrada", "revision": 0}).status_code == 409
+    assert "Confirmó por teléfono" in client.get("/admin/solicitudes?orden=antiguas").get_data(as_text=True)
     assert b"Consulta de prueba" in client.get("/admin/solicitudes?estado=contactada").data
     assert b"Consulta de prueba" not in client.get("/admin/solicitudes?estado=nueva").data
     assert b"srcset=" in client.get("/conceptos").data
@@ -99,6 +124,11 @@ with tempfile.TemporaryDirectory() as directory:
     assert "Titular de prueba" in client.get("/").get_data(as_text=True)
     assert client.post(inline_url, data={"csrf": edit_csrf, "revision": 0, "f17": "Versión anterior"}).status_code == 409
     assert b"data-live-edit" not in app.test_client().get("/").data
+    history = client.get("/admin/historial?tipo=page")
+    restore_path = re.search(r'action="(/admin/historial/\d+/restaurar)"', history.get_data(as_text=True))[1]
+    assert client.post(restore_path, data={"csrf": edit_csrf, "revision": 0}).status_code == 409
+    assert client.post(restore_path, data={"csrf": edit_csrf, "revision": 1}).status_code == 303
+    assert "Titular de prueba" not in client.get("/").get_data(as_text=True)
     with client.session_transaction() as session:
         csrf = session["csrf"]
     url = "/admin?modulo=experiencias&ficha=nueva&en_pagina=1"
@@ -136,6 +166,12 @@ with tempfile.TemporaryDirectory() as directory:
     assert client.get(url).status_code == 200
     assert client.post(url, data=dict(csrf=csrf, revision=row["revision"], accion="eliminar")).status_code == 303
     assert not catalog_rows("experiencias")
+    history = client.get("/admin/historial?tipo=card")
+    restore_path = re.search(r'action="(/admin/historial/\d+/restaurar)"', history.get_data(as_text=True))[1]
+    assert client.post(restore_path, data={"csrf": csrf, "revision": -1}).status_code == 303
+    recovered, = catalog_rows("experiencias")
+    assert recovered["id"] == row["id"] and recovered["video"] == row["video"]
+    assert recovered["revision"] > row["revision"]
     limited = app.test_client()
     limited.get("/admin")
     with limited.session_transaction() as failed_session:
@@ -148,4 +184,4 @@ with tempfile.TemporaryDirectory() as directory:
     for _ in range(8):
         assert visitor.post("/contacto/solicitud", data=lead, environ_overrides={"REMOTE_ADDR": "192.0.2.2"}).status_code == 303
     assert visitor.post("/contacto/solicitud", data=lead, environ_overrides={"REMOTE_ADDR": "192.0.2.2"}).status_code == 429
-    print("Verificados 38 conceptos, 11 fichas de portafolio, navegación, acceso y publicación.")
+    print("Verificados el catálogo, la atribución, las métricas, el seguimiento, el respaldo y la restauración de publicaciones.")

@@ -1,8 +1,14 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ sections.get(section, 'Contacto') }} | {{ values.f3 }}</title><meta name="description" content="{{ page_description }}">
+{% set page_title = (selected_card.title if selected_card else sections.get(section, 'Contacto')) ~ ' | ' ~ values.f3 %}
+<title>{{ page_title }}</title><meta name="description" content="{{ page_description }}">
 <link rel="canonical" href="{{ canonical }}">
-<link rel="stylesheet" href="/estilos.css"><link rel="stylesheet" href="/modulos.css"><script src="/carrusel.js" defer></script><link rel="stylesheet" href="/site-shell.css"><link rel="icon" type="image/png" href="/media/logo-hl-2026.png">{% include 'live-edit-head.html' %}</head>
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ page_title }}">
+<meta property="og:description" content="{{ page_description }}">
+<meta property="og:url" content="{{ share_url }}">
+<meta property="og:image" content="{{ share_image }}">
+<link rel="stylesheet" href="/estilos.css"><link rel="stylesheet" href="/modulos.css"><script src="/carrusel.js" defer></script>{% if section != "contacto" %}<script src="/catalogo.js" defer></script>{% endif %}<link rel="stylesheet" href="/site-shell.css"><link rel="icon" type="image/png" href="/media/logo-hl-2026.png">{% include 'live-edit-head.html' %}</head>
 <body>{% include 'site-header.html' %}<main class="module">
 {% from 'edit-link.html' import edit_link %}
 {% if section == 'contacto' %}
@@ -19,9 +25,9 @@
 {% if section == "experiencias" %}<div class="experience-cards">{% else %}
 <div class="catalog" data-carousel>{% if section == 'conceptos' %}<div class="category-filters" role="group" aria-label="Filtrar temáticas"><button type="button" data-category="" aria-pressed="true">Todas</button>{% for category in records|map(attribute='category')|unique|sort %}<button type="button" data-category="{{ category }}" aria-pressed="false">{{ category }}</button>{% endfor %}</div>{% endif %}<div class="catalog-stage catalog-panel">
 {% if records|length > 1 %}<nav class="portfolio-arrows" aria-label="Navegación de fichas"><button type="button" data-step="-1" aria-label="Ficha anterior">←</button><button type="button" data-step="1" aria-label="Ficha siguiente">→</button><output aria-live="polite"></output></nav>{% endif %}
-<div class="track cards" data-track tabindex="0" aria-label="Fichas de {{ section }}">
+<div class="track cards" data-track{% if selected_card %} data-selected-card="ficha-{{ selected_card.id }}"{% endif %} tabindex="0" aria-label="Fichas de {{ section }}">
 {% endif %}
-{% for record in records %}{% set first_card = loop.first %}<article class="card" id="ficha-{{ record.id }}" data-category-name="{{ record.get('category', '') }}">
+{% for record in records %}{% set first_card = record.id == selected_card.id if selected_card else loop.first %}<article class="card" id="ficha-{{ record.id }}" data-catalog-card="{{ record.id }}"{% if selected_card and first_card and section == "experiencias" %} data-open-card{% endif %} data-category-name="{{ record.get('category', '') }}">
 {% if record.photos or record.video %}<div class="gallery" data-carousel>
 <div class="track photos" data-track tabindex="0" aria-label="Galería de {{ record.title }}">
 {% if record.video %}<video controls playsinline preload="metadata" aria-label="{{ record.title }}" src="{{ record.video }}"></video>{% endif %}
@@ -30,6 +36,11 @@
 {% if record.photos|length + (1 if record.video else 0) > 1 %}<div class="gallery-tools"><button type="button" data-step="-1" aria-label="Imagen anterior">←</button>{% if section != "conceptos" %}<output aria-live="polite"></output>{% endif %}<button type="button" data-step="1" aria-label="Imagen siguiente">→</button></div>{% endif %}</div>{% endif %}
 <div class="copy"{% if section != "experiencias" %} data-scroll-copy tabindex="0" role="group" aria-labelledby="titulo-ficha-{{ record.id }}"{% endif %}>{{ edit_link('Editar ficha', url_for('editor', en_pagina=1, modulo=section, ficha=record.id)) }}<h2 id="titulo-ficha-{{ record.id }}">{{ record.title }}</h2><p>{{ record.description }}</p>
 {% if record.quote %}<blockquote>«{{ record.quote }}»{% if record.client %}<cite>{{ record.client }}</cite>{% endif %}</blockquote>{% endif %}
+<div class="card-actions">
+<a class="card-quote" data-card-quote href="{{ url_for('module_page', section='contacto', ficha=record.id, _anchor='solicitud') }}">{{ "Cotizar este concepto" if section == "conceptos" else "Solicitar cotización" }}</a>
+<a class="card-share" data-card-share href="{{ url_for('module_page', section=section, ficha=record.id) }}">Compartir ficha</a>
+<span class="share-status" data-share-status role="status" hidden></span>
+</div>
 {% if record.get('button_url') %}<a class="texto-link" href="{{ record.button_url }}">{{ record.get('button_text') or 'Consultar' }} →</a>{% elif values.f46.startswith('https://wa.me/') and '?' not in values.f46 %}<a class="texto-link" href="{{ values.f46 }}?text={{ ('Hola, quiero información sobre ' ~ record.title ~ '.\nFecha: \nCiudad: \nTipo de evento: ')|urlencode }}">{{ record.get('button_text') or 'Consultar por WhatsApp' }} →</a>{% else %}<a class="texto-link" href="/contacto">{{ record.get("button_text") or values.f14 }} →</a>{% endif %}</div>{% if section != "experiencias" %}<p class="card-scroll-hint" hidden>Desplaza el texto para seguir leyendo ↓</p>{% endif %}</article>{% endfor %}
 </div>{% if section != "experiencias" %}</div></div>{% endif %}
 {% elif section == 'experiencias' %}{{ edit_link('Editar experiencias destacadas', url_for('editor', en_pagina=1, grupo='Experiencias')) }}

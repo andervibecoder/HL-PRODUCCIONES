@@ -58,7 +58,9 @@ for (const carousel of document.querySelectorAll('[data-carousel]')) {
       refresh();
     });
   }
-  refresh();
+  const selected = slides().findIndex(slide => slide.id === track.dataset.selectedCard);
+  if (selected >= 0) go(selected);
+  else refresh();
 }
 
 

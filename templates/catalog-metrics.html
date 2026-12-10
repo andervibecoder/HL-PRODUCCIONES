@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block body %}
+<h1>Métricas del catálogo</h1>
+<form method="get">
+  <label>Período
+    <select name="dias">
+      {% for period in [7, 30, 90] %}
+      <option value="{{ period }}"{% if period == days %} selected{% endif %}>Últimos {{ period }} días</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button>Actualizar</button>
+</form>
+<p>Las vistas se cuentan cuando la ficha aparece en pantalla. Las solicitudes incluyen las que llegaron desde una ficha del catálogo.</p>
+{% if stats %}
+<div class="admin-table-wrap" tabindex="0" role="region" aria-label="Actividad por ficha">
+  <table class="admin-table">
+    <caption>Actividad en los últimos {{ days }} días</caption>
+    <thead><tr><th scope="col">Ficha</th><th scope="col">Sección</th><th scope="col">Vistas</th><th scope="col">Clics para cotizar</th><th scope="col">Solicitudes</th></tr></thead>
+    <tbody>
+    {% for card in stats %}
+      <tr>
+        <th scope="row">{% if card.live_card_id %}<a href="{{ url_for('module_page', section=card.section, ficha=card.card_id) }}">{{ card.title }}</a>{% else %}{{ card.title }}{% endif %}</th>
+        <td>{{ sections[card.section] }}</td><td>{{ card.views }}</td><td>{{ card.clicks }}</td><td>{{ card.submissions }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><th scope="row" colspan="2">Total</th><td>{{ totals.views }}</td><td>{{ totals.clicks }}</td><td>{{ totals.submissions }}</td></tr></tfoot>
+  </table>
+</div>
+{% else %}<p>Aún no hay actividad registrada en este período.</p>{% endif %}
+{% endblock %}

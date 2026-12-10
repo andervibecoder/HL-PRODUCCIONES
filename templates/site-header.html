@@ -5,6 +5,8 @@
 {% from 'edit-link.html' import edit_link %}
 <div class="live-edit-bar">
   {% include 'lead-alerts.html' %}
+  <a class="admin-shortcut" href="{{ url_for('publication_history') }}">Historial</a>
+  <a class="admin-shortcut" href="{{ url_for('catalog_metrics') }}">Métricas</a>
   {{ edit_link('Editar cabecera', url_for('editor', en_pagina=1, grupo='Cabecera')) }}
   {{ edit_link('Editar datos del sitio', url_for('editor', en_pagina=1, grupo='Identidad')) }}
   <form method="post" action="{{ url_for('editor') }}">
@@ -16,5 +18,7 @@
 {% endif %}
 
 {% if request.endpoint not in ('home', 'module_page') and session.get('admin') %}
-<div class="lead-admin-bar">{% include 'lead-alerts.html' %}</div>
+<div class="lead-admin-bar">{% include 'lead-alerts.html' %}
+  <a class="admin-shortcut" href="{{ url_for('publication_history') }}">Historial</a>
+  <a class="admin-shortcut" href="{{ url_for('catalog_metrics') }}">Métricas</a></div>
 {% endif %}

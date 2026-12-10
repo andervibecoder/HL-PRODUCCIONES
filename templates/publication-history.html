@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block body %}
+<h1>Historial de publicaciones</h1>
+{% if request.args.get('restaurado') == '1' %}<p role="status">Versión restaurada.</p>{% endif %}
+<form method="get">
+  <label>Contenido
+    <select name="tipo">
+      <option value="">Todo</option>
+      <option value="page"{% if selected_type == 'page' %} selected{% endif %}>Secciones de página</option>
+      <option value="card"{% if selected_type == 'card' %} selected{% endif %}>Fichas</option>
+    </select>
+  </label>
+  <button>Filtrar</button>
+  {% if selected_section %}<a href="{{ url_for('publication_history') }}">Ver todo el historial</a>{% endif %}
+</form>
+{% for version in versions %}
+<details>
+  <summary>{{ version.label }} · {{ sections.get(version.section, version.section) if version.scope == 'card' else 'Sección de página' }} · {{ version.created_at[:16] }} UTC</summary>
+  <dl>
+  {% for label, value in version.preview.items() %}
+    <dt>{{ label }}</dt><dd class="admin-prewrap">{{ value }}</dd>
+  {% endfor %}
+  </dl>
+  <form method="post" action="{{ url_for('restore_publication', version_id=version.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="revision" value="{{ version.live_revision }}">
+    <button>Restaurar y publicar esta versión</button>
+  </form>
+</details>
+{% else %}
+<p>Aún no hay versiones anteriores. El historial se crea al modificar o eliminar contenido publicado.</p>
+{% endfor %}
+{% if next_page %}<p><a href="{{ url_for('publication_history', tipo=selected_type, seccion=selected_section, antes=next_page) }}">Ver versiones anteriores</a></p>{% endif %}
+{% endblock %}

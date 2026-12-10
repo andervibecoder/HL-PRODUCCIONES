@@ -13,7 +13,7 @@ import sqlite3
 from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from uuid import uuid4
 from xml.etree.ElementTree import Element, SubElement, tostring
 
@@ -62,6 +62,35 @@ with closing(database()) as conn, conn:
                 CHECK (status IN ('nueva', 'contactada', 'cerrada'))
         )
     """)
+    followup_columns = {column[1] for column in conn.execute("PRAGMA table_info(lead_followup)")}
+    for column, declaration in (
+        ("note", "TEXT NOT NULL DEFAULT ''"),
+        ("contacted_on", "TEXT NOT NULL DEFAULT ''"),
+        ("revision", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        if column not in followup_columns:
+            conn.execute(f"ALTER TABLE lead_followup ADD COLUMN {column} {declaration}")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS lead_source (
+            lead_id INTEGER PRIMARY KEY, card_id INTEGER NOT NULL,
+            section TEXT NOT NULL, title TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS card_metrics (
+            day TEXT NOT NULL, card_id INTEGER NOT NULL, section TEXT NOT NULL, title TEXT NOT NULL,
+            views INTEGER NOT NULL DEFAULT 0, clicks INTEGER NOT NULL DEFAULT 0,
+            submissions INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, card_id, section)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS publication_history (
+            id INTEGER PRIMARY KEY, scope TEXT NOT NULL, section TEXT NOT NULL,
+            target INTEGER NOT NULL, revision INTEGER NOT NULL, label TEXT NOT NULL,
+            snapshot TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS publication_target ON publication_history(scope, target)")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS lead_mail (
             submission TEXT PRIMARY KEY, queued INTEGER NOT NULL
@@ -114,7 +143,7 @@ def headers(response):
     response.headers["X-Frame-Options"] = "SAMEORIGIN" if embedded else "DENY"
     if embedded:
         response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
-    if request.path.startswith("/admin") or request.endpoint in ("home", "module_page", "submit_lead"):
+    if request.path.startswith("/admin") or request.endpoint in ("home", "module_page", "submit_lead", "catalog_activity"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -252,6 +281,7 @@ def editor():
     previous = request.form.get("revision", type=int)
     if revision != previous:
         return form("Otra sesión publicó cambios. Revisa la versión actual antes de editar.", 409)
+    original = values.copy()
     values.update({key: request.form.get(key, values[key]).strip() for key in selected})
     candidate = values.copy()
     pending = []
@@ -287,6 +317,10 @@ def editor():
                     target.unlink(missing_ok=True)
                 revision, values = current()
                 return form("Otra sesión publicó cambios. Revisa la versión actual antes de editar.", 409)
+            changed_groups = {spec["group"] for key, spec in schema.items()
+                              if candidate.get(key) != original.get(key)}
+            for changed_group in sorted(changed_groups):
+                archive_page(conn, changed_group, previous, original)
     except Exception as err:
         for target in saved:
             target.unlink(missing_ok=True)
@@ -358,19 +392,74 @@ def robots():
                     mimetype="text/plain")
 
 
+def card_reference(conn, value):
+    if not re.fullmatch(r"[1-9][0-9]{0,14}", str(value)):
+        return None
+    row = conn.execute("SELECT id, section, content FROM catalog WHERE id = ?", (int(value),)).fetchone()
+    if row is None or row[1] not in sections:
+        return None
+    return dict(json.loads(row[2]), id=row[0], section=row[1])
+
+
+metric_events = {"view": "views", "quote": "clicks", "submitted": "submissions"}
+
+
+def record_metric(conn, card, event):
+    column = metric_events[event]
+    conn.execute(f"""
+        INSERT INTO card_metrics (day, card_id, section, title, {column})
+        VALUES (date('now'), ?, ?, ?, 1)
+        ON CONFLICT(day, card_id, section) DO UPDATE
+        SET {column} = {column} + 1, title = excluded.title
+    """, (card["id"], card["section"], card["title"]))
+
+
+@app.post("/catalogo/actividad")
+def catalog_activity():
+    # Ignore cross-site browser requests and keep the aggregate free of visitor identifiers.
+    if request.headers.get("Sec-Fetch-Site") != "same-origin":
+        return "", 204
+    request.max_content_length = 1024
+    event = request.form.get("evento")
+    if event not in ("view", "quote"):
+        return "", 204
+    if reserve_request("catalog_metrics", 120, 60):
+        return "", 204
+    with closing(database()) as conn, conn:
+        card = card_reference(conn, request.form.get("ficha"))
+        if card:
+            record_metric(conn, card, event)
+    return "", 204
+
+
 def render_module(section, **context):
+    card = context.get("selected_card")
+    path = url_for("module_page", section=section)
+    share_path = url_for("module_page", section=section, ficha=card["id"]) if card else path
+    description = (card.get("description") or "").strip() if card else ""
+    photos = (card.get("photos") or []) if card else []
     return render_template("module.html", section=section, sections=sections,
                            records=catalog_rows(section), values=current()[1],
-                           page_description=page_descriptions[section],
-                           canonical=public_origin + url_for("module_page", section=section), **context)
+                           page_description=(description[:160] or page_descriptions[section]),
+                           canonical=public_origin + path,
+                           share_url=public_origin + share_path,
+                           share_image=urljoin(public_origin + "/", photos[0] if photos else "/media/logo-hl-2026.png"),
+                           **context)
 
 
 @app.get("/<any(conceptos,portafolio,experiencias,contacto):section>")
 def module_page(section):
+    reference = request.args.get("ficha")
+    card = None
+    if reference:
+        with closing(database()) as conn:
+            card = card_reference(conn, reference)
     if section == "contacto":
-        return render_module(section, lead_token=uuid4().hex,
+        return render_module(section, lead_token=uuid4().hex, source_card=card,
                              lead_sent=session.pop("lead_sent", False))
-    return render_module(section)
+    if reference and (card is None or card["section"] != section):
+        abort(404)
+    return render_module(section, selected_card=card)
 
 
 @app.post("/contacto/solicitud")
@@ -381,6 +470,9 @@ def submit_lead():
               "event_date": 10, "message": 2000}
     lead = {key: request.form.get(key, "").strip() for key in limits}
     token = request.form.get("submission", "")
+    source_id = request.form.get("ficha")
+    with closing(database()) as conn:
+        source_card = card_reference(conn, source_id)
     error = None
     if not re.fullmatch(r"[a-f0-9]{32}", token):
         abort(400)
@@ -400,11 +492,11 @@ def submit_lead():
         except ValueError:
             error = "Selecciona una fecha de evento válida."
     if error:
-        return render_module("contacto", lead=lead, lead_token=token, lead_error=error,
+        return render_module("contacto", lead=lead, lead_token=token, lead_error=error, source_card=source_card,
                              lead_permission=request.form.get("permission") == "yes"), 400
     wait = reserve_request("lead", 8, 10 * 60)
     if wait:
-        return render_module("contacto", lead=lead, lead_token=token, lead_permission=True,
+        return render_module("contacto", lead=lead, lead_token=token, lead_permission=True, source_card=source_card,
                              lead_error="Se alcanzó el límite de envíos. Intenta de nuevo en unos minutos."), 429, {"Retry-After": str(wait)}
     if not request.form.get("company_website"):
         with closing(database()) as conn, conn:
@@ -413,8 +505,13 @@ def submit_lead():
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(submission) DO NOTHING
             """, (token, *lead.values()))
-            if inserted.rowcount and mail_config():
-                conn.execute("INSERT INTO lead_mail VALUES (?, ?)", (token, int(time.time())))
+            if inserted.rowcount:
+                if source_card:
+                    conn.execute("INSERT INTO lead_source VALUES (?, ?, ?, ?)",
+                                 (inserted.lastrowid, source_card["id"], source_card["section"], source_card["title"]))
+                    record_metric(conn, source_card, "submitted")
+                if mail_config():
+                    conn.execute("INSERT INTO lead_mail VALUES (?, ?)", (token, int(time.time())))
     session["lead_sent"] = True
     return redirect(url_for("module_page", section="contacto", _anchor="solicitud"), code=303)
 
@@ -428,42 +525,101 @@ def update_lead_status(lead_id):
         abort(401)
     verify_csrf()
     status = request.form.get("status")
-    if status not in lead_statuses:
-        abort(400)
+    note = request.form.get("note", "").strip()
+    contacted_on = request.form.get("contacted_on", "").strip()
+    revision = request.form.get("revision", type=int)
+    if status not in lead_statuses or len(note) > 2000:
+        abort(400, "Revisa el estado y la longitud de la nota.")
+    if contacted_on:
+        try:
+            if date.fromisoformat(contacted_on).isoformat() != contacted_on:
+                raise ValueError
+        except ValueError:
+            abort(400, "Selecciona una fecha válida.")
+    if lead_id > 2 ** 53 - 1:
+        abort(404)
     with closing(database()) as conn, conn:
-        result = conn.execute("""
-            INSERT INTO lead_followup (lead_id, status)
-            SELECT id, ? FROM leads WHERE id = ?
-            ON CONFLICT(lead_id) DO UPDATE SET status = excluded.status
-        """, (status, lead_id))
-        if not result.rowcount:
+        conn.execute("BEGIN IMMEDIATE")
+        if not conn.execute("SELECT 1 FROM leads WHERE id = ?", (lead_id,)).fetchone():
             abort(404)
-    return redirect(url_for("lead_inbox", estado=request.form.get("filter") or None), code=303)
+        stored = conn.execute(
+            "SELECT revision, note, contacted_on FROM lead_followup WHERE lead_id = ?", (lead_id,)
+        ).fetchone()
+        if revision is not None and revision != (stored[0] if stored else 0):
+            abort(409, "Otra sesión actualizó esta solicitud. Recarga la bandeja antes de guardar.")
+        if stored and "note" not in request.form:
+            note = stored[1]
+        if stored and "contacted_on" not in request.form:
+            contacted_on = stored[2]
+        conn.execute("""
+            INSERT INTO lead_followup (lead_id, status, note, contacted_on, revision)
+            VALUES (?, ?, ?, ?, 1)
+            ON CONFLICT(lead_id) DO UPDATE SET status = excluded.status, note = excluded.note,
+                contacted_on = excluded.contacted_on, revision = revision + 1
+        """, (lead_id, status, note, contacted_on))
+    return redirect(url_for("lead_inbox", estado=request.form.get("filter") or None,
+                            orden=request.form.get("order") or None), code=303)
 
 
 @app.get("/admin/solicitudes")
 def lead_inbox():
     if not session.get("admin"):
         return redirect(url_for("editor"))
-    before = request.args.get("antes", type=int)
+    cursor = request.args.get("antes", type=int)
+    if cursor is not None and not 0 < cursor <= 2 ** 53 - 1:
+        abort(400)
     status = request.args.get("estado")
     if status not in lead_statuses:
         status = None
+    oldest = request.args.get("orden") == "antiguas"
+    direction, sign = ("ASC", ">") if oldest else ("DESC", "<")
+    with closing(database()) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(f"""
+            SELECT leads.*, COALESCE(followup.status, 'nueva') AS current_status,
+                   COALESCE(followup.revision, 0) AS followup_revision,
+                   COALESCE(followup.note, '') AS note,
+                   COALESCE(followup.contacted_on, '') AS contacted_on,
+                   origin.card_id, origin.section AS source_section, origin.title AS source_title,
+                   catalog.id AS live_card_id
+            FROM leads
+            LEFT JOIN lead_followup AS followup ON followup.lead_id = leads.id
+            LEFT JOIN lead_source AS origin ON origin.lead_id = leads.id
+            LEFT JOIN catalog ON catalog.id = origin.card_id AND catalog.section = origin.section
+            WHERE (? IS NULL OR leads.id {sign} ?)
+              AND (? IS NULL OR COALESCE(followup.status, 'nueva') = ?)
+            ORDER BY leads.id {direction} LIMIT 51
+        """, (cursor, cursor, status, status)).fetchall()
+    if cursor is None and not oldest and status in (None, "nueva") and rows:
+        session["lead_seen_id"] = max(session.get("lead_seen_id", 0), rows[0]["id"])
+    return render_template("lead-inbox.html", leads=rows[:50], status_filter=status, oldest=oldest,
+                           lead_statuses=lead_statuses, csrf=csrf(), email_enabled=bool(mail_config()),
+                           next_page=rows[49]["id"] if len(rows) > 50 else None)
+
+
+@app.get("/admin/metricas")
+def catalog_metrics():
+    if not session.get("admin"):
+        return redirect(url_for("editor"))
+    days = request.args.get("dias", 30, type=int)
+    if days not in (7, 30, 90):
+        days = 30
     with closing(database()) as conn:
         conn.row_factory = sqlite3.Row
         rows = conn.execute("""
-            SELECT id, created_at, name, email, phone, city, event_date, message,
-                   COALESCE(status, 'nueva') AS current_status
-            FROM leads LEFT JOIN lead_followup ON lead_id = leads.id
-            WHERE (? IS NULL OR id < ?)
-              AND (? IS NULL OR COALESCE(status, 'nueva') = ?)
-            ORDER BY id DESC LIMIT 51
-        """, (before, before, status, status)).fetchall()
-    if before is None and status in (None, "nueva") and rows:
-        session["lead_seen_id"] = max(session.get("lead_seen_id", 0), rows[0]["id"])
-    return render_template("lead-inbox.html", leads=rows[:50], status_filter=status,
-                           lead_statuses=lead_statuses, csrf=csrf(), email_enabled=bool(mail_config()),
-                           next_page=rows[49]["id"] if len(rows) > 50 else None)
+            SELECT metrics.card_id, metrics.section, catalog.id AS live_card_id,
+                   COALESCE(json_extract(catalog.content, '$.title'), MAX(metrics.title)) AS title,
+                   SUM(metrics.views) AS views, SUM(metrics.clicks) AS clicks,
+                   SUM(metrics.submissions) AS submissions
+            FROM card_metrics AS metrics
+            LEFT JOIN catalog ON catalog.id = metrics.card_id AND catalog.section = metrics.section
+            WHERE metrics.day >= date('now', ?)
+            GROUP BY metrics.section, metrics.card_id
+            ORDER BY submissions DESC, clicks DESC, views DESC, title
+        """, (f"-{days - 1} days",)).fetchall()
+    totals = {column: sum(row[column] for row in rows) for column in metric_events.values()}
+    return render_template("catalog-metrics.html", stats=rows, totals=totals, days=days, sections=sections)
+
 
 @app.get("/admin/solicitudes/nuevas")
 def new_leads():
@@ -475,6 +631,132 @@ def new_leads():
             (session.get("lead_seen_id", 0),),
         ).fetchone()
     return {"count": count, "latest": latest}
+
+
+def archive_publication(conn, scope, section, target, revision, label, snapshot):
+    conn.execute("""
+        INSERT INTO publication_history (scope, section, target, revision, label, snapshot)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """, (scope, section, target, revision, label, json.dumps(snapshot, ensure_ascii=False)))
+
+
+def archive_page(conn, group, revision, values):
+    snapshot = {key: values[key] for key, spec in schema.items() if spec["group"] == group}
+    archive_publication(conn, "page", group, 0, revision, group, snapshot)
+
+
+def archive_card(conn, section, key, row):
+    revision, position, raw = row
+    content = json.loads(raw)
+    archive_publication(conn, "card", section, key, revision, content["title"],
+                        {"position": position, "content": content})
+
+
+def content_files(values, keys):
+    names = set()
+    for key in keys:
+        value = values.get(key)
+        candidates = value if isinstance(value, list) else [value]
+        for url in candidates:
+            if isinstance(url, str) and url.startswith("/archivos/"):
+                name = urlsplit(url).path.removeprefix("/archivos/")
+                if name and name == Path(name).name and name not in (".", ".."):
+                    names.add(name)
+    return names
+
+
+page_media_fields = [key for key, spec in schema.items() if spec["kind"] in ("media", "link")]
+card_media_fields = ("photos", "video", "button_url")
+
+
+@app.get("/admin/historial")
+def publication_history():
+    if not session.get("admin"):
+        return redirect(url_for("editor"))
+    scope = request.args.get("tipo")
+    if scope not in ("page", "card"):
+        scope = None
+    section = request.args.get("seccion")
+    cursor = request.args.get("antes", type=int)
+    if cursor is not None and not 0 < cursor <= 2 ** 53 - 1:
+        abort(400)
+    with closing(database()) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("""
+            SELECT history.*, CASE history.scope WHEN 'page' THEN page.revision
+                                ELSE COALESCE(catalog.revision, -1) END AS live_revision
+            FROM publication_history AS history CROSS JOIN page
+            LEFT JOIN catalog ON history.scope = 'card' AND catalog.id = history.target
+                AND catalog.section = history.section
+            WHERE page.id = 1 AND (? IS NULL OR history.scope = ?)
+                AND (? IS NULL OR history.section = ?)
+                AND (? IS NULL OR history.id < ?)
+            ORDER BY history.id DESC LIMIT 51
+        """, (scope, scope, section, section, cursor, cursor)).fetchall()
+    versions = []
+    for row in rows[:50]:
+        snapshot = json.loads(row["snapshot"])
+        preview = ({schema[key]["label"]: value for key, value in snapshot.items() if key in schema}
+                   if row["scope"] == "page" else
+                   {"Título": snapshot["content"]["title"], "Descripción": snapshot["content"].get("description", ""),
+                    "Posición": snapshot["position"]})
+        versions.append(dict(row, preview=preview))
+    return render_template("publication-history.html", versions=versions, csrf=csrf(),
+                           sections=sections, selected_type=scope, selected_section=section,
+                           next_page=rows[49]["id"] if len(rows) > 50 else None)
+
+
+@app.post("/admin/historial/<int:version_id>/restaurar")
+def restore_publication(version_id):
+    if not session.get("admin"):
+        abort(401)
+    verify_csrf()
+    expected = request.form.get("revision", type=int)
+    if version_id > 2 ** 53 - 1:
+        abort(404)
+    with closing(database()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        item = conn.execute(
+            "SELECT scope, section, target, snapshot FROM publication_history WHERE id = ?",
+            (version_id,),
+        ).fetchone()
+        if item is None:
+            abort(404)
+        scope, section, key, raw = item
+        snapshot = json.loads(raw)
+        if scope == "page":
+            revision, values = current()
+            if expected != revision:
+                abort(409, "La página cambió. Vuelve al historial antes de restaurar.")
+            if any(not (files / name).is_file() for name in content_files(snapshot, page_media_fields)):
+                abort(409, "Falta un archivo de esta versión. Revisa el respaldo antes de restaurar.")
+            archive_page(conn, section, revision, values)
+            values.update({field: value for field, value in snapshot.items()
+                           if field in schema and schema[field]["group"] == section})
+            conn.execute("UPDATE page SET content=?, revision=revision+1 WHERE id=1",
+                         (json.dumps(values, ensure_ascii=False),))
+        else:
+            row = conn.execute("SELECT revision, position, content FROM catalog WHERE id=? AND section=?",
+                               (key, section)).fetchone()
+            if expected != (row[0] if row else -1):
+                abort(409, "La ficha cambió. Vuelve al historial antes de restaurar.")
+            if row is None and conn.execute("SELECT 1 FROM catalog WHERE id=?", (key,)).fetchone():
+                abort(409, "Ese identificador ya pertenece a otra ficha.")
+            content = snapshot["content"]
+            if any(not (files / name).is_file() for name in content_files(content, card_media_fields)):
+                abort(409, "Falta un archivo de esta versión. Revisa el respaldo antes de restaurar.")
+            if row:
+                archive_card(conn, section, key, row)
+            highest, = conn.execute("""
+                SELECT COALESCE(MAX(revision), -1) FROM publication_history
+                WHERE scope='card' AND target=? AND section=?
+            """, (key, section)).fetchone()
+            conn.execute("""
+                INSERT INTO catalog (id, section, position, revision, content) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET position=excluded.position,
+                    revision=excluded.revision, content=excluded.content
+            """, (key, section, snapshot["position"], highest + 1, json.dumps(content, ensure_ascii=False)))
+    return redirect(url_for("publication_history", tipo=scope, seccion=section, restaurado=1), code=303)
 
 
 @app.get("/admin/solicitudes/respaldo")
@@ -492,16 +774,12 @@ def download_backup():
             records = target.execute("SELECT content, 1 FROM page UNION ALL SELECT content, 0 FROM catalog")
             referenced = set()
             for raw, is_page in records:
-                keys = [key for key, spec in schema.items() if spec["kind"] in ("media", "link")] if is_page else ("photos", "video", "button_url")
-                record = json.loads(raw)
-                for key in keys:
-                    value = record.get(key)
-                    candidates = value if isinstance(value, list) else [value]
-                    for url in candidates:
-                        if isinstance(url, str) and url.startswith("/archivos/"):
-                            name = urlsplit(url).path.removeprefix("/archivos/")
-                            if name and name == Path(name).name and name not in (".", ".."):
-                                referenced.add(name)
+                referenced.update(content_files(json.loads(raw), page_media_fields if is_page else card_media_fields))
+            history = target.execute("SELECT scope, snapshot FROM publication_history")
+            for scope, raw in history:
+                snapshot = json.loads(raw)
+                names = content_files(snapshot, page_media_fields) if scope == "page" else content_files(snapshot["content"], card_media_fields)
+                referenced.update(name for name in names if (files / name).is_file())
         bundle = Path(directory) / "hl-contenido.zip"
         with zipfile.ZipFile(bundle, mode="w") as archive:
             archive.write(snapshot, "contenido.sqlite", compress_type=zipfile.ZIP_DEFLATED)
@@ -541,6 +819,15 @@ def catalog_editor(section):
     saved = []
     try:
         with closing(database()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if record:
+                prior = conn.execute("""
+                    SELECT revision, position, content FROM catalog
+                    WHERE id=? AND section=? AND revision=?
+                """, (record["id"], section, previous)).fetchone()
+                if prior is None:
+                    abort(409, "Otra sesión modificó la ficha. Recarga el editor.")
+                archive_card(conn, section, record["id"], prior)
             if request.form.get("accion") == "eliminar" and record:
                 result = conn.execute("DELETE FROM catalog WHERE id=? AND section=? AND revision=?", (record["id"], section, previous))
             else:
@@ -588,7 +875,14 @@ def catalog_editor(section):
                     result = conn.execute("UPDATE catalog SET content=?,position=?,revision=revision+1 WHERE id=? AND section=? AND revision=?",
                                           (raw, entry["position"], record["id"], section, previous))
                 else:
-                    result = conn.execute("INSERT INTO catalog (section,position,revision,content) VALUES (?,?,0,?)", (section,entry["position"],raw))
+                    next_id, = conn.execute("""
+                        SELECT COALESCE(MAX(id), 0) + 1 FROM (
+                            SELECT MAX(id) AS id FROM catalog
+                            UNION ALL SELECT MAX(target) FROM publication_history WHERE scope='card'
+                        )
+                    """).fetchone()
+                    result = conn.execute("INSERT INTO catalog (id,section,position,revision,content) VALUES (?,?,?,0,?)",
+                                          (next_id, section, entry["position"], raw))
             if result.rowcount != 1:
                 abort(409, "Otra sesión modificó la ficha. Recarga el editor.")
     except Exception as error:

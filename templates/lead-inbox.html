@@ -12,10 +12,17 @@
       {% endfor %}
     </select>
   </label>
-  <button>Filtrar</button>
+  <label>Orden
+    <select name="orden">
+      <option value=""{% if not oldest %} selected{% endif %}>Más recientes primero</option>
+      <option value="antiguas"{% if oldest %} selected{% endif %}>Más antiguas primero</option>
+    </select>
+  </label>
+  <button>Aplicar filtros</button>
+  <a href="{{ url_for('lead_inbox', estado='nueva', orden='antiguas') }}">Ver nuevas más antiguas</a>
 </form>
 <p><a href="{{ url_for('module_page', section='contacto', _anchor='solicitud') }}">Volver a Contacto</a></p>
-{% if request.args.get('antes') %}<p><a href="{{ url_for('lead_inbox', estado=status_filter) }}">Ver las más recientes</a></p>{% endif %}
+{% if request.args.get('antes') %}<p><a href="{{ url_for('lead_inbox', estado=status_filter, orden='antiguas' if oldest else None) }}">Volver a la primera página</a></p>{% endif %}
 {% for item in leads %}
 <details>
   <summary>{{ item.name }} · {{ item.created_at[:10] }} · {{ lead_statuses[item.current_status] }}</summary>
@@ -23,9 +30,14 @@
   {% if item.city %}<p>Ciudad · {{ item.city }}</p>{% endif %}
   {% if item.event_date %}<p>Fecha del evento · {{ item.event_date }}</p>{% endif %}
   <p style="white-space: pre-wrap; overflow-wrap: anywhere">{{ item.message }}</p>
+  {% if item.source_title %}
+  <p>Ficha de origen · {% if item.live_card_id %}<a href="{{ url_for('module_page', section=item.source_section, ficha=item.card_id) }}">{{ item.source_title }}</a>{% else %}{{ item.source_title }}{% endif %}</p>
+  {% endif %}
   <form method="post" action="{{ url_for('update_lead_status', lead_id=item.id) }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="filter" value="{{ status_filter or '' }}">
+    <input type="hidden" name="order" value="{{ 'antiguas' if oldest else '' }}">
+    <input type="hidden" name="revision" value="{{ item.followup_revision }}">
     <label>Estado de la solicitud
       <select name="status">
         {% for key, label in lead_statuses.items() %}
@@ -33,9 +45,15 @@
         {% endfor %}
       </select>
     </label>
-    <button>Guardar estado</button>
+    <label>Último contacto
+      <input name="contacted_on" type="date" value="{{ item.contacted_on }}">
+    </label>
+    <label>Nota interna
+      <textarea name="note" maxlength="2000" rows="3">{{ item.note }}</textarea>
+    </label>
+    <button>Guardar seguimiento</button>
   </form>
 </details>
 {% else %}<p>Aún no hay solicitudes.</p>{% endfor %}
-{% if next_page %}<p><a href="{{ url_for('lead_inbox', antes=next_page, estado=status_filter) }}">Ver solicitudes anteriores</a></p>{% endif %}
+{% if next_page %}<p><a href="{{ url_for('lead_inbox', antes=next_page, estado=status_filter, orden='antiguas' if oldest else None) }}">Ver más solicitudes</a></p>{% endif %}
 {% endblock %}

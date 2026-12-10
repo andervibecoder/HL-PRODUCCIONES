@@ -185,3 +185,10 @@ header nav{flex-wrap:wrap}.module{padding:clamp(28px,5vw,88px) 4.6vw;max-width:1
   white-space: nowrap;
 }
 .catalog-panel .portfolio-arrows button { flex: none; }
+
+.card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 1rem 0; }
+.card-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+.card-quote { padding: .45rem .85rem; border-radius: .35rem; background: #d3b366; color: #11100e; font-weight: 700; }
+.card-share { color: #e7c596; text-decoration: underline; text-underline-offset: .2em; }
+.share-status { color: #f7f1e8; font-size: .85rem; }
+.lead-origin { overflow-wrap: anywhere; }
