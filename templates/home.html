@@ -8,16 +8,21 @@
 <title>{{ values['f1'] }}</title>
 <link rel="stylesheet" href="/estilos.css">
 <link rel="stylesheet" href="/modulos.css">
-<link rel="stylesheet" href="/site-shell.css"><link rel="icon" type="image/png" href="/media/logo-hl-2026.png"></head>
+<link rel="stylesheet" href="/site-shell.css"><link rel="icon" type="image/png" href="/media/logo-hl-2026.png">{% include 'live-edit-head.html' %}</head>
 <body id="inicio">
 {% include 'site-header.html' %}
 <main>
+{% from 'edit-link.html' import edit_link %}
+{{ edit_link('Editar portada', url_for('editor', en_pagina=1, grupo='Portada')) }}
 <section class="intro"><h1>{{ values['f17'] }}</h1><div class="invitacion"><p>{{ values['f18'] }}</p><a class="boton" href="{{ values['f15'] }}">{{ values['f16'] }}</a></div></section>
+{{ edit_link('Editar escena', url_for('editor', en_pagina=1, grupo='Escenario')) }}
 <div class="escena">{% if values['f21'] == 'video' %}<video controls playsinline preload="metadata" class="" aria-label="{{ values['f20'] }}" src="{{ values['f19'] }}"></video>{% else %}<img class="" src="{{ values['f19'] }}" alt="{{ values['f20'] }}">{% endif %}<a href="{{ values['f22'] }}">{{ values['f23'] }}</a></div>
+{{ edit_link('Editar destacados de conceptos', url_for('editor', en_pagina=1, grupo='Conceptos')) }}
 <section id="conceptos" class="conceptos"><h2>{{ values['f36'] }}</h2>
 <a class="concepto" href="{{ values['f30'] }}">{% if values['f26'] == 'video' %}<video controls playsinline preload="metadata" class="" aria-label="{{ values['f25'] }}" src="{{ values['f24'] }}"></video>{% else %}<img class="" src="{{ values['f24'] }}" alt="{{ values['f25'] }}">{% endif %}<span>{{ values['f31'] }}</span></a>
 <a class="concepto" href="{{ values['f32'] }}">{% if values['f29'] == 'video' %}<video controls playsinline preload="metadata" class="" aria-label="{{ values['f28'] }}" src="{{ values['f27'] }}"></video>{% else %}<img class="" src="{{ values['f27'] }}" alt="{{ values['f28'] }}">{% endif %}<span>{{ values['f33'] }}</span></a>
 <a class="texto-link" href="{{ values['f34'] }}">{{ values['f35'] }}</a></section>
+{{ edit_link('Editar experiencias destacadas', url_for('editor', en_pagina=1, grupo='Experiencias')) }}
 <section class="experiencias" id="experiencias"><h2>{{ values['f37'] }}</h2><dl>
 <div><dt>{{ values['f38'] }}</dt><dd>{{ values['f39'] }}</dd></div>
 <div><dt>{{ values['f40'] }}</dt><dd>{{ values['f41'] }}</dd></div>
@@ -25,4 +30,5 @@
 <div><dt>{{ values['f44'] }}</dt><dd>{{ values['f45'] }}</dd></div>
 </dl></section></main>
 {% include 'site-footer.html' %}
+{% include 'live-edit-dialog.html' %}
 </body></html>

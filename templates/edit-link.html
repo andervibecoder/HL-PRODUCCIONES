@@ -1,0 +1,3 @@
+{% macro edit_link(label, href) -%}
+  {% if session.get('admin') %}<a class="live-edit-link" data-live-edit href="{{ href }}">{{ label }}</a>{% endif %}
+{%- endmacro %}

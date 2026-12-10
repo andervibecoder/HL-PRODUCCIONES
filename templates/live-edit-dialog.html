@@ -1,0 +1,9 @@
+{% if session.get('admin') %}
+<dialog class="live-edit-dialog" aria-labelledby="live-edit-title">
+  <div class="live-edit-toolbar">
+    <h2 id="live-edit-title">Editar contenido</h2>
+    <form method="dialog"><button autofocus>Cerrar</button></form>
+  </div>
+  <iframe title="Formulario de edición"></iframe>
+</dialog>
+{% endif %}

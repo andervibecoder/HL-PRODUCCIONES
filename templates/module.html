@@ -1,14 +1,18 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ sections.get(section, 'Contacto') }} | {{ values.f3 }}</title><meta name="description" content="{{ values.f53 }}">
-<link rel="stylesheet" href="/estilos.css"><link rel="stylesheet" href="/modulos.css"><script src="/carrusel.js" defer></script><link rel="stylesheet" href="/site-shell.css"><link rel="icon" type="image/png" href="/media/logo-hl-2026.png"></head>
+<link rel="stylesheet" href="/estilos.css"><link rel="stylesheet" href="/modulos.css"><script src="/carrusel.js" defer></script><link rel="stylesheet" href="/site-shell.css"><link rel="icon" type="image/png" href="/media/logo-hl-2026.png">{% include 'live-edit-head.html' %}</head>
 <body>{% include 'site-header.html' %}<main class="module">
+{% from 'edit-link.html' import edit_link %}
 {% if section == 'contacto' %}
+{{ edit_link('Editar contacto', url_for('editor', en_pagina=1, grupo='Contacto')) }}
 <h1>{{ values.f52 }}</h1><p class="lead">{{ values.f55 }}</p>
 <div class="channels">{% for dest,label in [('f46','f47'),('f50','f51')] %}
 <a href="{{ values[dest] }}"><strong>{{ values[label] }}</strong><span>{{ values[dest]|replace('mailto:','')|replace('https://wa.me/', '+')|replace('https://www.instagram.com/','@')|trim('/') }}</span></a>{% endfor %}</div>
 {% else %}
 <h1>{{ {'conceptos':values.f10, 'experiencias':values.f12, 'portafolio':values.f54}[section] }}</h1>
+{{ edit_link('Editar título de la página', url_for('editor', en_pagina=1, campo={'conceptos':'f10', 'experiencias':'f12', 'portafolio':'f54'}[section])) }}
+{{ edit_link('Crear ficha', url_for('editor', en_pagina=1, modulo=section, ficha='nueva')) }}
 {% if records %}
 <div class="catalog" data-carousel>{% if section == 'conceptos' %}<div class="category-filters" role="group" aria-label="Filtrar temáticas"><button type="button" data-category="" aria-pressed="true">Todas</button>{% for category in records|map(attribute='category')|unique|sort %}<button type="button" data-category="{{ category }}" aria-pressed="false">{{ category }}</button>{% endfor %}</div>{% endif %}<div class="catalog-stage">
 {% if records|length > 1 %}<div class="portfolio-arrows"><button type="button" data-step="-1" aria-label="Ficha anterior">←</button><button type="button" data-step="1" aria-label="Ficha siguiente">→</button></div>{% endif %}
@@ -19,11 +23,12 @@
 {% if record.video %}<video controls playsinline preload="metadata" aria-label="{{ record.title }}" src="{{ record.video }}"></video>{% endif %}
 {% for url in record.photos %}<img src="{{ url }}{% if url.startswith('/media/conceptos/') or url.startswith('/media/portafolio/') %}?calidad=2{% endif %}" loading="lazy" alt="{{ record.title }} · foto {{ loop.index }}">{% endfor %}</div>
 {% if record.photos|length + (1 if record.video else 0) > 1 %}<div class="gallery-tools"><button type="button" data-step="-1" aria-label="Imagen anterior">←</button>{% if section != "conceptos" %}<output aria-live="polite"></output>{% endif %}<button type="button" data-step="1" aria-label="Imagen siguiente">→</button></div>{% endif %}</div>{% endif %}
-<div class="copy"><h2>{{ record.title }}</h2><p>{{ record.description }}</p>
+<div class="copy">{{ edit_link('Editar ficha', url_for('editor', en_pagina=1, modulo=section, ficha=record.id)) }}<h2>{{ record.title }}</h2><p>{{ record.description }}</p>
 {% if record.quote %}<blockquote>«{{ record.quote }}»{% if record.client %}<cite>{{ record.client }}</cite>{% endif %}</blockquote>{% endif %}
 {% if record.get('button_url') %}<a class="texto-link" href="{{ record.button_url }}">{{ record.get('button_text') or 'Consultar' }} →</a>{% elif values.f46.startswith('https://wa.me/') and '?' not in values.f46 %}<a class="texto-link" href="{{ values.f46 }}?text={{ ('Hola, quiero información sobre ' ~ record.title ~ '.\nFecha: \nCiudad: \nTipo de evento: ')|urlencode }}">{{ record.get('button_text') or 'Consultar por WhatsApp' }} →</a>{% else %}<a class="texto-link" href="/contacto">{{ record.get("button_text") or values.f14 }} →</a>{% endif %}</div></article>{% endfor %}
 </div></div></div>
-{% elif section == 'experiencias' %}<p class="lead">Próximamente, videos de nuestros eventos y recomendaciones de clientes.</p>
+{% elif section == 'experiencias' %}{{ edit_link('Editar experiencias destacadas', url_for('editor', en_pagina=1, grupo='Experiencias')) }}
+<p class="lead">Próximamente, videos de nuestros eventos y recomendaciones de clientes.</p>
 <dl>{% for t,d in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}<div><dt>{{ values[t] }}</dt><dd>{{ values[d] }}</dd></div>{% endfor %}</dl>
 {% else %}<p>Próximamente publicaremos nuevas fichas.</p>{% endif %}
-{% endif %}</main>{% include 'site-footer.html' %}</body></html>
+{% endif %}</main>{% include 'site-footer.html' %}{% include 'live-edit-dialog.html' %}</body></html>

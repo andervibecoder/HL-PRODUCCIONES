@@ -28,9 +28,25 @@ with tempfile.TemporaryDirectory() as directory:
         csrf = session["csrf"]
     assert client.post("/admin", data={"csrf":csrf,"clave":os.environ["HL_ADMIN_PASSWORD"]}).status_code == 303
     assert client.get("/admin?modulo=experiencias&ficha=nueva").status_code == 200
+    for route in ("/", "/conceptos", "/portafolio", "/experiencias", "/contacto"):
+        page = client.get(route)
+        assert b"data-live-edit" in page.data and b"<dialog" in page.data, route
+        assert page.headers["Cache-Control"] == "no-store"
+    inline_url = "/admin?en_pagina=1&grupo=Portada"
+    page = client.get(inline_url)
+    assert page.headers["X-Frame-Options"] == "SAMEORIGIN"
+    assert b'name="f17"' in page.data and b'name="f52"' not in page.data
+    with client.session_transaction() as admin:
+        edit_csrf = admin["csrf"]
+    assert client.post(inline_url, data={"revision": 0, "f17": "Titular de prueba"}).status_code == 403
+    saved = client.post(inline_url, data={"csrf": edit_csrf, "revision": 0, "f17": "Titular de prueba"}, follow_redirects=True)
+    assert b"data-edit-saved" in saved.data
+    assert "Titular de prueba" in client.get("/").get_data(as_text=True)
+    assert client.post(inline_url, data={"csrf": edit_csrf, "revision": 0, "f17": "Versión anterior"}).status_code == 409
+    assert b"data-live-edit" not in app.test_client().get("/").data
     with client.session_transaction() as session:
         csrf = session["csrf"]
-    url = "/admin?modulo=experiencias&ficha=nueva"
+    url = "/admin?modulo=experiencias&ficha=nueva&en_pagina=1"
     block = b"\x00\x00\x00\x18ftypisom" + bytes(4 * 1024 * 1024 - 12)
     total = len(block) * 33
     token = "a" * 32 + "-" + str(total)

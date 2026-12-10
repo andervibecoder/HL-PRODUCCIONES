@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from flask import Flask, abort, redirect, render_template, request, send_from_directory, session
+from flask import Flask, abort, redirect, render_template, request, send_from_directory, session, url_for
 from PIL import Image, UnidentifiedImageError
 
 app = Flask(__name__, static_folder="public", static_url_path="")
@@ -64,8 +64,11 @@ app.jinja_env.globals["site_values"] = lambda: current()[1]
 @app.after_request
 def headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
-    if request.path.startswith("/admin") or request.path == "/":
+    embedded = request.path == "/admin" and request.args.get("en_pagina") == "1"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN" if embedded else "DENY"
+    if embedded:
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
+    if request.path.startswith("/admin") or request.endpoint in ("home", "module_page"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -84,6 +87,8 @@ def csrf():
         session["csrf"] = secrets.token_urlsafe(32)
     return session["csrf"]
 
+app.jinja_env.globals["csrf_token"] = csrf
+
 def verify_csrf():
     if not session.get("csrf") or not secrets.compare_digest(session["csrf"], request.form.get("csrf", "")):
         abort(403)
@@ -100,7 +105,8 @@ def login():
             session.clear()
             session.permanent = True
             session["admin"] = True
-            return redirect("/admin", code=303)
+            destination = request.full_path if request.args.get("en_pagina") == "1" else url_for("home")
+            return redirect(destination, code=303)
         error = "Clave incorrecta."
     return render_template("login.html", csrf=csrf(), error=error), 401 if error else 200
 
@@ -150,11 +156,22 @@ def editor():
         verify_csrf()
         session.clear()
         return redirect("/admin", code=303)
+    embedded = request.args.get("en_pagina") == "1"
+    if request.method == "GET" and embedded and request.args.get("guardado") == "1":
+        return render_template("edit-saved.html")
     if request.args.get("modulo"):
         return catalog_editor(request.args["modulo"])
     revision, values = current()
+    group = request.args.get("grupo")
+    field = request.args.get("campo")
+    selected = {
+        key: spec for key, spec in schema.items()
+        if (not group or spec["group"] == group) and (not field or key == field)
+    }
+    if not selected:
+        abort(404)
     def form(error=None, status=200):
-        return render_template("editor.html", schema=schema, values=values, revision=revision,
+        return render_template("editor.html", schema=selected, values=values, revision=revision,
                                csrf=csrf(), error=error, published=session.pop("publicado", False)), status
     if request.method == "GET":
         return form()
@@ -162,12 +179,12 @@ def editor():
     previous = request.form.get("revision", type=int)
     if revision != previous:
         return form("Otra sesión publicó cambios. Revisa la versión actual antes de editar.", 409)
-    values.update({key: request.form.get(key, values[key]).strip() for key in schema})
+    values.update({key: request.form.get(key, values[key]).strip() for key in selected})
     candidate = values.copy()
     pending = []
     saved = []
     try:
-        for key, field in schema.items():
+        for key, field in selected.items():
             kind = field["kind"]
             value = values[key]
             upload = request.files.get(key + "_file")
@@ -175,18 +192,17 @@ def editor():
                 filename = store_file(upload, kind)
                 pending.append((upload, files / filename))
                 value = "/archivos/" + filename
-                if kind == "media":
-                    candidate[media_formats[key]] = (
-                        "video" if filename.endswith((".mp4", ".webm")) else "imagen"
-                    )
+
             if len(value) > 4000:
                 raise ValueError("El campo supera los 4000 caracteres.")
             if kind in ("link", "media"):
                 validate_url(value, kind)
             if kind == "type" and value not in ("imagen", "video"):
                 raise ValueError("Selecciona imagen o video.")
-            if kind != "type":
-                candidate[key] = value
+            candidate[key] = value
+        for key, format_key in media_formats.items():
+            if key in selected and request.files.get(key + "_file"):
+                candidate[format_key] = "video" if candidate[key].endswith((".mp4", ".webm")) else "imagen"
         for upload, target in pending:
             saved.append(target)
             upload.save(target)
@@ -204,6 +220,8 @@ def editor():
         if isinstance(err, ValueError):
             return form(f"{field['group']} · {field['label']}. {err} Si elegiste archivos, vuelve a seleccionarlos.", 400)
         raise
+    if embedded:
+        return redirect(url_for("editor", en_pagina=1, guardado=1), code=303)
     session["publicado"] = True
     return redirect("/admin", code=303)
 
@@ -325,6 +343,8 @@ def catalog_editor(section):
         raise
     if staged:
         staged.unlink(missing_ok=True)
+    if request.args.get("en_pagina") == "1":
+        return redirect(url_for("editor", en_pagina=1, guardado=1), code=303)
     return redirect("/admin?modulo=" + section, code=303)
 
 partial_videos = data / "cargas-video"

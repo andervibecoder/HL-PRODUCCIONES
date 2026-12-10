@@ -1,0 +1,4 @@
+{% if session.get('admin') %}
+<link rel="stylesheet" href="{{ url_for('static', filename='live-edit.css') }}">
+<script src="{{ url_for('static', filename='live-edit.js') }}" defer></script>
+{% endif %}

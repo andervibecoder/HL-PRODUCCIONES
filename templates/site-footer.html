@@ -1,1 +1,5 @@
+{% if request.endpoint in ('home', 'module_page') and session.get('admin') %}
+{% from 'edit-link.html' import edit_link %}
+{{ edit_link('Editar pie de página', url_for('editor', en_pagina=1, grupo='Contacto')) }}
+{% endif %}
 <footer class="site-footer" id="contacto"><h2>{{ values['f52'] }}</h2><div><a href="{{ values['f46'] }}">{{ values['f47'] }}</a><a href="{{ values['f50'] }}">{{ values['f51'] }}</a></div></footer>

@@ -1,0 +1,65 @@
+.live-edit-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .5rem 4.6vw;
+  background: #2c241b;
+  color: #fff;
+}
+
+.live-edit-link,
+.live-edit-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: .35rem;
+  padding: .4rem .85rem;
+  border: 1px solid #835a33;
+  border-radius: .35rem;
+  background: #fff8e9;
+  color: #30251a;
+  font: 600 .875rem/1.3 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.live-edit-link:focus-visible,
+.live-edit-toolbar button:focus-visible {
+  outline: 3px solid #b27a32;
+  outline-offset: 2px;
+}
+
+.live-edit-dialog {
+  box-sizing: border-box;
+  width: min(690px, calc(100% - 1rem));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid #b69a65;
+  border-radius: .5rem;
+  background: #f2ece3;
+  color: #201e19;
+}
+
+.live-edit-dialog::backdrop { background: #14100d85; }
+
+.live-edit-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .35rem .75rem;
+  border-bottom: 1px solid #b69a65;
+}
+
+.live-edit-toolbar h2 {
+  font: 600 1rem/1.4 system-ui, sans-serif;
+  margin: 0;
+}
+
+.live-edit-dialog iframe {
+  display: block;
+  width: 100%;
+  height: min(70vh, 650px);
+  border: 0;
+}
