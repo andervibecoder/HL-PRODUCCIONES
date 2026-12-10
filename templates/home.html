@@ -23,11 +23,10 @@
 <a class="concepto" href="{{ values['f32'] }}">{% if values['f29'] == 'video' %}<video controls playsinline preload="metadata" class="" aria-label="{{ values['f28'] }}" src="{{ values['f27'] }}"></video>{% else %}<img class="" src="{{ values['f27'] }}" alt="{{ values['f28'] }}">{% endif %}<span>{{ values['f33'] }}</span></a>
 <a class="texto-link" href="{{ values['f34'] }}">{{ values['f35'] }}</a></section>
 {{ edit_link('Editar experiencias destacadas', url_for('editor', en_pagina=1, grupo='Experiencias')) }}
-<section class="experiencias" id="experiencias"><h2>{{ values['f37'] }}</h2><dl>
-<div><dt>{{ values['f38'] }}</dt><dd>{{ values['f39'] }}</dd></div>
-<div><dt>{{ values['f40'] }}</dt><dd>{{ values['f41'] }}</dd></div>
-<div><dt>{{ values['f42'] }}</dt><dd>{{ values['f43'] }}</dd></div>
-<div><dt>{{ values['f44'] }}</dt><dd>{{ values['f45'] }}</dd></div>
+<section class="experiencias" id="experiencias"><h2>{{ values['f37'] }}</h2><dl class="experience-summary">
+{% for title, description in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}
+{% if values[title] or values[description] %}<div><dt>{{ values[title] }}</dt><dd>{{ values[description] }}</dd></div>{% endif %}
+{% endfor %}
 </dl></section></main>
 {% include 'site-footer.html' %}
 {% include 'live-edit-dialog.html' %}

@@ -1,5 +1,6 @@
 """Exercise catalog import, navigation and publication in an isolated build database."""
 import os
+import re
 import secrets
 import tempfile
 from pathlib import Path
@@ -18,6 +19,20 @@ with tempfile.TemporaryDirectory() as directory:
         assert b'>Inicio</a>' not in page.data, route
         assert page.status_code == 200, route
         assert b'class="site-header"' in page.data and b'class="site-footer"' in page.data, route
+    visitor = app.test_client()
+    assert visitor.get("/admin/solicitudes").status_code == 302
+    contact = visitor.get("/contacto").get_data(as_text=True)
+    submission = re.search(r'name="submission" value="([a-f0-9]+)"', contact)[1]
+    with visitor.session_transaction() as public_session:
+        public_csrf = public_session["csrf"]
+    lead = dict(submission=submission, name="Consulta de prueba", email="contacto@example.com",
+                message="Un evento en Bogotá", permission="yes")
+    assert visitor.post("/contacto/solicitud", data=lead).status_code == 403
+    lead["csrf"] = public_csrf
+    assert visitor.post("/contacto/solicitud", data=dict(lead, email="inválido")).status_code == 400
+    confirmation = visitor.post("/contacto/solicitud", data=lead, follow_redirects=True)
+    assert "Recibimos tu solicitud" in confirmation.get_data(as_text=True)
+    assert visitor.post("/contacto/solicitud", data=lead).status_code == 303
     for section, count in (("conceptos",38),("portafolio",6)):
         rows = catalog_rows(section)
         assert len(rows) == count
@@ -28,6 +43,11 @@ with tempfile.TemporaryDirectory() as directory:
         csrf = session["csrf"]
     assert client.post("/admin", data={"csrf":csrf,"clave":os.environ["HL_ADMIN_PASSWORD"]}).status_code == 303
     assert client.get("/admin?modulo=experiencias&ficha=nueva").status_code == 200
+    inbox = client.get("/admin/solicitudes")
+    assert inbox.get_data(as_text=True).count("Consulta de prueba") == 1
+    assert inbox.headers["Cache-Control"] == "no-store"
+    for path in ("/conceptos", "/portafolio"):
+        assert b'<nav class="portfolio-arrows"' in client.get(path).data
     for route in ("/", "/conceptos", "/portafolio", "/experiencias", "/contacto"):
         page = client.get(route)
         assert b"data-live-edit" in page.data and b"<dialog" in page.data, route
@@ -59,7 +79,8 @@ with tempfile.TemporaryDirectory() as directory:
             assert client.post(chunk_url+"0", data=block, headers={"X-CSRF-Token":csrf}).json["offset"] == len(block)
     response = client.post(url, data=dict(csrf=csrf, carga=token, position="1", title="Evento de prueba", quote="Testimonio de prueba", client="Cliente de prueba", photos_file=(BytesIO(Path("public/media/escena.webp").read_bytes()),"evento.webp")))
     assert response.status_code == 303
-    assert "Testimonio de prueba" in client.get("/experiencias").get_data(as_text=True)
+    experiences = client.get("/experiencias").get_data(as_text=True)
+    assert "Testimonio de prueba" in experiences and 'class="experience-cards"' in experiences
     row = catalog_rows("experiencias")[0]
     video = client.get(row["video"], headers={"Range":"bytes=0-11"})
     assert video.status_code == 206 and video.data == block[:12]

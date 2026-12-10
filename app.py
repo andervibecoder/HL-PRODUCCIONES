@@ -9,7 +9,7 @@ import os
 import secrets
 import sqlite3
 from contextlib import closing
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -43,6 +43,19 @@ def database():
 with closing(database()) as conn, conn:
     conn.execute("CREATE TABLE IF NOT EXISTS page (id INTEGER PRIMARY KEY, revision INTEGER, content TEXT)")
     conn.execute("INSERT OR IGNORE INTO page VALUES (1, 0, '{}')")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS leads (
+            id INTEGER PRIMARY KEY,
+            submission TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            city TEXT NOT NULL,
+            event_date TEXT NOT NULL,
+            message TEXT NOT NULL
+        )
+    """)
 
 def current():
     with closing(database()) as conn:
@@ -68,7 +81,7 @@ def headers(response):
     response.headers["X-Frame-Options"] = "SAMEORIGIN" if embedded else "DENY"
     if embedded:
         response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
-    if request.path.startswith("/admin") or request.endpoint in ("home", "module_page"):
+    if request.path.startswith("/admin") or request.endpoint in ("home", "module_page", "submit_lead"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -262,10 +275,71 @@ def catalog_rows(section):
             record["category"] = record.get("category") or concept_categories.get(record.get("title"), "Otros")
     return records
 
+def render_module(section, **context):
+    return render_template("module.html", section=section, sections=sections,
+                           records=catalog_rows(section), values=current()[1], **context)
+
+
 @app.get("/<any(conceptos,portafolio,experiencias,contacto):section>")
 def module_page(section):
-    return render_template("module.html", section=section, sections=sections,
-                           records=catalog_rows(section), values=current()[1])
+    if section == "contacto":
+        return render_module(section, lead_token=uuid4().hex,
+                             lead_sent=session.pop("lead_sent", False))
+    return render_module(section)
+
+
+@app.post("/contacto/solicitud")
+def submit_lead():
+    verify_csrf()
+    limits = {"name": 120, "email": 254, "phone": 40, "city": 120,
+              "event_date": 10, "message": 2000}
+    lead = {key: request.form.get(key, "").strip() for key in limits}
+    token = request.form.get("submission", "")
+    error = None
+    if not re.fullmatch(r"[a-f0-9]{32}", token):
+        abort(400)
+    if any(len(lead[key]) > limit for key, limit in limits.items()):
+        error = "Uno de los campos supera la longitud permitida."
+    elif not lead["name"] or not lead["message"]:
+        error = "Escribe tu nombre y cuéntanos sobre el evento."
+    elif not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", lead["email"]):
+        error = "Escribe un correo electrónico válido."
+    elif request.form.get("permission") != "yes":
+        error = "Autoriza el contacto para poder responder a tu solicitud."
+    if not error and lead["event_date"]:
+        try:
+            event_date = date.fromisoformat(lead["event_date"])
+            if event_date.isoformat() != lead["event_date"]:
+                raise ValueError
+        except ValueError:
+            error = "Selecciona una fecha de evento válida."
+    if error:
+        return render_module("contacto", lead=lead, lead_token=token, lead_error=error,
+                             lead_permission=request.form.get("permission") == "yes"), 400
+    if not request.form.get("company_website"):
+        with closing(database()) as conn, conn:
+            conn.execute("""
+                INSERT INTO leads (submission, name, email, phone, city, event_date, message)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(submission) DO NOTHING
+            """, (token, *lead.values()))
+    session["lead_sent"] = True
+    return redirect(url_for("module_page", section="contacto", _anchor="solicitud"), code=303)
+
+
+@app.get("/admin/solicitudes")
+def lead_inbox():
+    if not session.get("admin"):
+        return redirect(url_for("editor"))
+    before = request.args.get("antes", type=int)
+    with closing(database()) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("""
+            SELECT id, created_at, name, email, phone, city, event_date, message
+            FROM leads WHERE (? IS NULL OR id < ?) ORDER BY id DESC LIMIT 51
+        """, (before, before)).fetchall()
+    return render_template("lead-inbox.html", leads=rows[:50],
+                           next_page=rows[49]["id"] if len(rows) > 50 else None)
 
 def catalog_editor(section):
     if section not in sections:
