@@ -1,0 +1,82 @@
+name: Verificar fichas y propuestas AND-228
+on:
+  push:
+    branches: [codex/and-228-verificacion-editorial]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --progress=plain .
+  production:
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar rutas por HTTPS
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures
+          import html
+          import json
+          import re
+          import time
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          editorial = json.loads(Path('editorial.json').read_text())
+          origins = ['https://hlproducciones.com', 'https://hl-producciones-production.up.railway.app']
+
+          def get(origin, path):
+              with urlopen(Request(origin + path, headers={'User-Agent': 'HL Producciones AND-228 HTTPS check'}), timeout=15) as response:
+                  assert response.status == 200, path
+                  return response.read()
+
+          def page(origin, path):
+              return html.unescape(get(origin, path).decode())
+
+          for attempt in range(36):
+              try:
+                  for origin in origins:
+                      assert 'id="proposals-heading"' in page(origin, '/experiencias')
+                  break
+              except (AssertionError, OSError):
+                  time.sleep(15)
+          else:
+              raise AssertionError('La versión editorial no apareció en ambos dominios')
+
+          for origin in origins:
+              for path in ('/', '/contacto', '/eventos-empresariales', '/sitemap.xml'):
+                  get(origin, path)
+
+              catalog = page(origin, '/conceptos')
+              cards = sorted(set(re.findall(r'/conceptos\?ficha=\d+', catalog)))
+              assert len(cards) == 38, (origin, len(cards))
+              with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+                  for path, markup in zip(cards, pool.map(lambda path: page(origin, path), cards)):
+                      matches = [title for title, fields in editorial['concepts'].items()
+                                 if all(detail in markup for detail in fields.values())]
+                      assert len(matches) == 1, (origin, path, matches)
+
+              experiences = page(origin, '/experiencias')
+              portfolio = page(origin, '/portafolio')
+              corporate = page(origin, '/eventos-empresariales')
+              assert 'id="experience-cases-heading"' in experiences
+              proposals = sorted(set(re.findall(r'/experiencias\?ficha=\d+', experiences.split('id="experience-cases-heading"')[0])))
+              assert len(proposals) == len(editorial['proposals']), origin
+              for item in editorial['proposals']:
+                  assert item['title'] in experiences
+                  assert item['title'] not in portfolio and item['title'] not in corporate
+              for path in proposals:
+                  markup = page(origin, path)
+                  assert 'Propuesta temática adaptable' in markup and 'Servicios y conceptos relacionados' in markup
+                  image = re.search(r'<img src="(/media/conceptos/[^"]+)"', markup)
+                  assert image and get(origin, image[1]), path
+
+              for path in ('/admin/solicitudes', '/admin/metricas'):
+                  assert 'name="clave"' in page(origin, path), path
+              print(f'{origin}: 38 fichas detalladas, seis propuestas con foto y enlaces, rutas públicas y acceso al panel verificados')
+          PY
