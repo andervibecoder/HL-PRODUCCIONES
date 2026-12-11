@@ -1,0 +1,133 @@
+name: Verificar catálogo, cotización y métricas de HL
+on:
+  push:
+    branches: [codex/hl-verificar-captacion]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --progress=plain -t hl-captacion-test .
+      - run: docker run -d --rm --name hl-captacion-test -p 8080:8080 -e HL_ADMIN_PASSWORD=isolated-test-password-232 hl-captacion-test
+      - run: python -m pip install playwright
+      - run: python -m playwright install chromium
+      - name: Comprobar recorridos de visitantes y métricas
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright, expect
+
+          base = 'http://localhost:8080'
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=1, is_mobile=True, has_touch=True)
+              page.goto(base + '/conceptos')
+              expect(page.locator('.preview-card')).to_have_count(38)
+              page.get_by_role('searchbox', name='Buscar por nombre').fill('neon')
+              page.get_by_role('button', name='Buscar', exact=True).click()
+              expect(page.locator('.preview-card')).to_have_count(1)
+              expect(page.locator('.preview-card h3')).to_have_text('Neón Party')
+              page.get_by_role('link', name='Abrir la pista', exact=True).click()
+              expect(page.locator('.preview-card')).to_have_count(1)
+              page.get_by_role('link', name='Recepción', exact=True).click()
+              expect(page.get_by_text('No encontramos conceptos con esos filtros.')).to_be_visible()
+              assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
+
+              page.goto(base + '/eventos-empresariales')
+              tile = page.locator('img[src*="/media/eventos/sura-escenario.webp"]')
+              tile.scroll_into_view_if_needed()
+              page.wait_for_function("document.querySelector('img[src*=\"/media/eventos/sura-escenario.webp\"]').complete")
+              assert '.variant-' in tile.evaluate('img => img.currentSrc')
+              assert tile.evaluate('img => getComputedStyle(img).objectFit') == 'contain'
+              detail = tile.locator('xpath=..').get_attribute('href')
+              page.goto(base + detail + '&utm_source=instagram&utm_campaign=prueba_browser')
+              link = page.locator('.catalog-detail a[href^="https://wa.me/"]')
+              page.evaluate("""document.addEventListener('click', event => {
+                  if (event.target.closest('a[href^="https://wa.me/"]')) event.preventDefault();
+              })""")
+              with page.expect_response(lambda resp: '/catalogo/actividad' in resp.url
+                                        and 'evento=whatsapp' in (resp.request.post_data or '')) as activity:
+                  link.click()
+              assert activity.value.status == 204
+              page.locator('[data-card-quote]').click()
+              expect(page.get_by_label('Tipo de evento')).to_have_value('empresarial')
+              expect(page.get_by_text('Fiesta de SURA en The Brown', exact=True)).to_be_visible()
+              page.goto(base + '/admin')
+              page.get_by_label('Clave de administración').fill('isolated-test-password-232')
+              page.get_by_role('button', name='Entrar').click()
+              expect(page).to_have_url(base + '/')
+              page.goto(base + '/admin/metricas')
+              report = page.get_by_role('region', name='Clics directos a WhatsApp por ficha y campaña')
+              expect(report.get_by_text('prueba_browser', exact=True)).to_be_visible()
+              expect(report.get_by_text('Fiesta de SURA en The Brown', exact=True)).to_be_visible()
+              expect(page.get_by_text('Aún no hay solicitudes en este período.')).to_be_visible()
+              browser.close()
+          print('Búsqueda móvil, miniatura responsiva, cotización contextual y medición de WhatsApp verificados.')
+          PY
+  production:
+    needs: browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - run: python -m pip install beautifulsoup4
+      - name: Comprobar el catálogo, el sitemap y las fichas por HTTPS
+        run: |
+          python - <<'PY'
+          import time
+          from concurrent.futures import ThreadPoolExecutor
+          from urllib.parse import urlsplit
+          from urllib.request import Request, urlopen
+          from xml.etree.ElementTree import fromstring
+          from bs4 import BeautifulSoup
+
+          origins = ['https://hlproducciones.com', 'https://hl-producciones-production.up.railway.app']
+          def get(origin, path):
+              with urlopen(Request(origin + path, headers={'User-Agent': 'HL copy review'}), timeout=20) as response:
+                  assert response.status == 200
+                  return response.read()
+
+          def page(origin, path):
+              return BeautifulSoup(get(origin, path), 'html.parser')
+
+          for _ in range(35):
+              try:
+                  for origin in origins:
+                      assert page(origin, '/conceptos').select_one('form.catalog-search')
+                  break
+              except (AssertionError, OSError):
+                  time.sleep(15)
+          else:
+              raise AssertionError('La búsqueda aún no aparece en ambos dominios')
+
+          for origin in origins:
+              home = page(origin, '/')
+              assert not home.select('a[href^="/experiencias?ficha="]')
+              index = page(origin, '/experiencias')
+              cases = index.select('#experience-cases-heading + .experience-cards article')
+              by_name = {case.select_one('h2').get_text(' ', strip=True): case for case in cases}
+              assert 'Fiestas de Itagüí' in by_name and 'Fiesta de SURA en The Brown' in by_name
+              portfolio = page(origin, '/portafolio')
+              assert not portfolio.select('main a[href^="/experiencias?ficha="]')
+              assert 'Eventos realizados' not in portfolio.get_text()
+              quote = page(origin, by_name['Fiesta de SURA en The Brown'].select_one('[data-card-quote]')['href'])
+              assert quote.select_one('select[name=event_type] option[selected]')['value'] == 'empresarial'
+              hits = page(origin, '/conceptos?q=neon&uso=pista').select('.preview-card h3')
+              assert [hit.get_text(' ', strip=True) for hit in hits] == ['Neón Party']
+              xml = fromstring(get(origin, '/sitemap.xml'))
+              all_urls = [url.text for url in xml.iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
+              assert all(url.startswith('https://hlproducciones.com/') for url in all_urls), all_urls[:2]
+              assert len(all_urls) == len(set(all_urls))
+              for module in ('conceptos', 'experiencias', 'portafolio'):
+                  assert any('/' + module + '?ficha=' in url for url in all_urls), module
+              paths = [url.removeprefix('https://hlproducciones.com') for url in all_urls]
+              with ThreadPoolExecutor(max_workers=6) as pool:
+                  for path, document in zip(paths, pool.map(lambda item: page(origin, item), paths)):
+                      assert document.select_one('link[rel=canonical]')['href'] == 'https://hlproducciones.com' + path
+              image = page(origin, '/eventos-empresariales').select_one('img[src^="/media/eventos/sura-escenario"]')
+              small, *rest = [entry.strip().split()[0] for entry in image['srcset'].split(',') if '320w' in entry]
+              assert len(get(origin, small)) < len(get(origin, image['src']))
+              assert b"trackCatalog(cardId, 'whatsapp')" in get(origin, '/catalogo.js')
+              print(f'HL_VERIFIED {origin} {len(all_urls)} URLs canónicas; filtros, casos, cotización y miniaturas correctos')
+          PY
