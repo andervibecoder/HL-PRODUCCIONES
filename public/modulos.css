@@ -286,3 +286,15 @@ header nav{flex-wrap:wrap}.module{padding:clamp(28px,5vw,88px) 4.6vw;max-width:1
   .preview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .business-hero { grid-template-columns: minmax(0, 1fr); }
 }
+
+.catalog-detail .photos > img,
+.preview-card img {
+  object-fit: var(--photo-fit, contain);
+  object-position: var(--photo-x, 50%) var(--photo-y, 50%);
+}
+
+.catalog-detail .photos > img {
+  display: block;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}

@@ -43,7 +43,7 @@
   },
   "f10": {
     "group": "Cabecera",
-    "label": "Texto · Conceptos",
+    "label": "Título de la página de conceptos",
     "kind": "text",
     "default": "Catálogo de shows y vestuarios"
   },
@@ -55,7 +55,7 @@
   },
   "f12": {
     "group": "Cabecera",
-    "label": "Texto · Experiencias",
+    "label": "Título de la página de experiencias",
     "kind": "text",
     "default": "Experiencias"
   },
@@ -307,7 +307,7 @@
   },
   "f54": {
     "group": "Cabecera",
-    "label": "Texto · Portafolio",
+    "label": "Título de la página de portafolio",
     "kind": "text",
     "default": "Portafolio"
   },
@@ -322,5 +322,23 @@
     "label": "Cobertura",
     "kind": "text",
     "default": "Medellín y municipios cercanos"
+  },
+  "f57": {
+    "group": "Cabecera",
+    "label": "Menú · Portafolio",
+    "kind": "text",
+    "default": "Portafolio"
+  },
+  "f58": {
+    "group": "Cabecera",
+    "label": "Menú · Conceptos",
+    "kind": "text",
+    "default": "Conceptos"
+  },
+  "f59": {
+    "group": "Cabecera",
+    "label": "Menú · Experiencias",
+    "kind": "text",
+    "default": "Experiencias"
   }
 }

@@ -4,7 +4,8 @@
     {% set photo = record.photos[0] %}
     {% set variants = photo_srcset(photo) %}
     {% set descriptions = record.get('photo_alt') or [] %}
-    <img src="{{ photo }}" {% if variants %}srcset="{{ variants }}" sizes="(max-width: 560px) 48vw, (max-width: 850px) 30vw, 24vw"{% endif %} width="480" height="360" loading="lazy" alt="{{ descriptions[0] if descriptions else '' }}">
+    {% set frame_style = photo_frame_style(record, photo) %}
+      <img src="{{ photo }}"{% if frame_style %} style="{{ frame_style }}"{% endif %} {% if variants %}srcset="{{ variants }}" sizes="(max-width: 560px) 48vw, (max-width: 850px) 30vw, 24vw"{% endif %} width="480" height="360" loading="lazy" alt="{{ descriptions[0] if descriptions else '' }}">
     {% elif record.video %}
     <video src="{{ record.video }}" muted playsinline preload="metadata" aria-hidden="true"></video>
     {% endif %}

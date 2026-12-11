@@ -6,7 +6,8 @@
       {% set descriptions = record.get('photo_alt') or [] %}
       {% for photo in record.photos %}
       {% set variants = photo_srcset(photo) %}
-      <img src="{{ photo }}" {% if variants %}srcset="{{ variants }}" sizes="(max-width: 700px) 90vw, 45vw"{% endif %} {% if selected_card and loop.first and not record.video %}fetchpriority="high"{% else %}loading="lazy"{% endif %} alt="{{ (descriptions[loop.index0] if loop.index0 < descriptions|length else '') or (record.title ~ ' · foto ' ~ loop.index) }}">
+      {% set frame_style = photo_frame_style(record, photo) %}
+      <img src="{{ photo }}"{% if frame_style %} style="{{ frame_style }}"{% endif %} {% if variants %}srcset="{{ variants }}" sizes="(max-width: 700px) 90vw, 45vw"{% endif %} {% if selected_card and loop.first and not record.video %}fetchpriority="high"{% else %}loading="lazy"{% endif %} alt="{{ (descriptions[loop.index0] if loop.index0 < descriptions|length else '') or (record.title ~ ' · foto ' ~ loop.index) }}">
       {% endfor %}
     </div>
     {% if record.photos|length + (1 if record.video else 0) > 1 %}
@@ -29,7 +30,10 @@
       <a class="card-share" data-card-share href="{{ url_for('module_page', section=section, ficha=record.id) }}">Compartir ficha</a>
       <span class="share-status" data-share-status role="status" hidden></span>
     </div>
-    {% if record.description %}<p>{{ record.description }}</p>{% endif %}
+    {% if section == 'experiencias' and record.get('experience_kind') != 'propuesta' and record.get('client_request') %}
+    <p><strong>Qué pidió el cliente</strong><br>{{ record.client_request }}</p>
+    {% endif %}
+    {% if record.description %}<p>{% if section == 'experiencias' and record.get('experience_kind') != 'propuesta' and record.get('client_request') %}<strong>Qué produjo HL</strong><br>{% endif %}{{ record.description }}</p>{% endif %}
     {% if section == 'conceptos' and (record.includes or record.ideal_for or record.customization) %}
     <dl class="concept-details">
       {% for field, label in [('includes', 'Qué incluye'), ('ideal_for', 'Ideal para'), ('customization', 'Personalización')] %}
