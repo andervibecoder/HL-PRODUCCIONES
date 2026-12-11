@@ -15,7 +15,7 @@ def mail_config():
     return values if all(values) else None
 
 
-def send_notice(config, submission, inbox):
+def send_notice(config, submission, inbox, lead_id):
     key, sender, recipient = config
     request = Request(
         "https://api.resend.com/emails",
@@ -23,7 +23,7 @@ def send_notice(config, submission, inbox):
             "from": sender,
             "to": [recipient],
             "subject": "Nueva solicitud de cotización | High Level Producciones",
-            "text": f"Hay una nueva solicitud. Inicia sesión para consultarla: {inbox}",
+            "text": f"Hay una nueva solicitud. Inicia sesión para consultarla: {inbox}?solicitud={lead_id}",
         }).encode(),
         headers={
             "Authorization": f"Bearer {key}",
@@ -53,11 +53,15 @@ def delivery_loop(database, volume, inbox, logger):
                 with closing(database()) as conn, conn:
                     conn.execute("DELETE FROM lead_mail WHERE queued < ?", (deadline,))
                     notifications = conn.execute(
-                        "SELECT submission FROM lead_mail ORDER BY queued LIMIT 10"
+                        """
+                        SELECT lead_mail.submission, leads.id
+                        FROM lead_mail JOIN leads USING (submission)
+                        ORDER BY lead_mail.queued LIMIT 10
+                        """
                     ).fetchall()
-                for submission, in notifications:
+                for submission, lead_id in notifications:
                     try:
-                        send_notice(config, submission, inbox)
+                        send_notice(config, submission, inbox, lead_id)
                     except (URLError, TimeoutError, OSError) as error:
                         logger.warning("Aviso de cotización pendiente (%s).", type(error).__name__)
                         break

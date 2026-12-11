@@ -275,6 +275,9 @@ def login():
             session.clear()
             session.permanent = True
             session["admin"] = True
+            lead_id = request.args.get("solicitud", type=int)
+            if lead_id is not None:
+                return redirect(url_for("lead_inbox", solicitud=lead_id), code=303)
             destination = request.full_path if request.args.get("en_pagina") == "1" else url_for("home")
             return redirect(destination, code=303)
         error = "Clave incorrecta."
@@ -684,6 +687,8 @@ def update_lead_status(lead_id):
                 contacted_on = excluded.contacted_on, revision = revision + 1, next_on = excluded.next_on,
                 quoted_at = COALESCE(NULLIF(lead_followup.quoted_at, ''), excluded.quoted_at)
         """, (lead_id, status, note, contacted_on, next_on, quoted_at))
+    if request.form.get("view") == "solicitud":
+        return redirect(url_for("lead_inbox", solicitud=lead_id), code=303)
     return redirect(url_for("lead_inbox", estado=request.form.get("filter") or None,
                             orden=request.form.get("order") or None,
                             seguimiento=request.form.get("due_filter") or None), code=303)
@@ -691,8 +696,11 @@ def update_lead_status(lead_id):
 
 @app.get("/admin/solicitudes")
 def lead_inbox():
+    lead_id = request.args.get("solicitud", type=int)
+    if "solicitud" in request.args and (lead_id is None or not 0 < lead_id <= 2 ** 53 - 1):
+        abort(404)
     if not session.get("admin"):
-        return redirect(url_for("editor"))
+        return redirect(url_for("editor", solicitud=lead_id))
     cursor = request.args.get("antes", type=int)
     if cursor is not None and not 0 < cursor <= 2 ** 53 - 1:
         abort(400)
@@ -717,17 +725,20 @@ def lead_inbox():
             LEFT JOIN lead_followup AS followup ON followup.lead_id = leads.id
             LEFT JOIN lead_source AS origin ON origin.lead_id = leads.id
             LEFT JOIN catalog ON catalog.id = origin.card_id AND catalog.section = origin.section
-            WHERE (? IS NULL OR leads.id {sign} ?)
+            WHERE (? IS NULL OR leads.id = ?)
+              AND (? IS NULL OR leads.id {sign} ?)
               AND (? = 0 OR (
                   followup.status IN ('nueva', 'contactada', 'cotizada')
                   AND followup.next_on != '' AND followup.next_on <= ?
               ))
               AND (? IS NULL OR COALESCE(followup.status, 'nueva') = ?)
             ORDER BY leads.id {direction} LIMIT 51
-        """, (cursor, cursor, due_only, today, status, status)).fetchall()
-    if cursor is None and not oldest and not due_only and status in (None, "nueva") and rows:
+        """, (lead_id, lead_id, cursor, cursor, due_only, today, status, status)).fetchall()
+    if lead_id is not None and not rows:
+        abort(404)
+    if lead_id is None and cursor is None and not oldest and not due_only and status in (None, "nueva") and rows:
         session["lead_seen_id"] = max(session.get("lead_seen_id", 0), rows[0]["id"])
-    return render_template("lead-inbox.html", leads=rows[:50], status_filter=status, oldest=oldest,
+    return render_template("lead-inbox.html", leads=rows[:50], lead_id=lead_id, status_filter=status, oldest=oldest,
                            lead_statuses=lead_statuses, event_types=event_types, contact_channels=contact_channels,
                            due_only=due_only, today=today, csrf=csrf(), email_enabled=bool(mail_config()),
                            next_page=rows[49]["id"] if len(rows) > 50 else None)

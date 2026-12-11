@@ -91,9 +91,10 @@ with tempfile.TemporaryDirectory() as directory:
     assert visitor.post("/contacto/solicitud", data=lead).status_code == 303
     with patch("lead_mail.urlopen") as send:
         send_notice(("test-key", "sender@example.com", "recipient@example.com"), submission,
-                    "https://example.com/admin/solicitudes")
+                    "https://example.com/admin/solicitudes", 1)
         outbound = send.call_args.args[0]
-        assert b"/admin/solicitudes" in outbound.data and b"contacto@example.com" not in outbound.data
+        assert b"/admin/solicitudes?solicitud=1" in outbound.data
+        assert b"contacto@example.com" not in outbound.data
     with sqlite3.connect(Path(directory) / "contenido.sqlite") as queued:
         assert queued.execute("""
             SELECT channel, city, event_type, message, utm_source, utm_medium, utm_campaign, utm_content FROM leads
@@ -240,4 +241,24 @@ with tempfile.TemporaryDirectory() as directory:
     assert visitor.post("/contacto/solicitud", data=whatsapp,
                         environ_overrides={"REMOTE_ADDR": "192.0.2.3"}).status_code == 303
     assert b"https://wa.me/573001234567" in client.get("/admin/solicitudes").data
+
+    notified = app.test_client()
+    detail_path = "/admin/solicitudes?solicitud=1"
+    login_page = notified.get(detail_path, follow_redirects=True)
+    assert login_page.request.path == "/admin" and b"Consulta de prueba" not in login_page.data
+    assert login_page.request.args["solicitud"] == "1"
+    with notified.session_transaction() as access:
+        login_csrf = access["csrf"]
+    detail = notified.post("/admin?solicitud=1",
+                           data={"csrf": login_csrf, "clave": os.environ["HL_ADMIN_PASSWORD"]},
+                           follow_redirects=True)
+    assert detail.request.path == "/admin/solicitudes" and detail.request.args["solicitud"] == "1"
+    assert b"<details open>" in detail.data and b"Consulta de prueba" in detail.data
+    assert b"https://wa.me/573001234567" not in detail.data
+    assert notified.get("/admin/solicitudes?solicitud=999").status_code == 404
+    with notified.session_transaction() as admin:
+        detail_csrf = admin["csrf"]
+    updated = notified.post("/admin/solicitudes/1/estado",
+                            data={"csrf": detail_csrf, "status": "ganada", "view": "solicitud"})
+    assert updated.status_code == 303 and updated.location == detail_path
     print("Verificados portada, catálogo, fichas, casos, campañas, cotizaciones, avisos, migración y respaldo.")
