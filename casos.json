@@ -1,0 +1,36 @@
+[
+  {
+    "title": "Fiestas de Itagüí",
+    "description": "En distintas ediciones de las Fiestas de Itagüí, HL Producciones presentó Tropicalísimo Show, Merenguísimo Show y Piano Show Live Experience en el parque de Itagüí. Las fotos corresponden a Tropicalísimo Show.",
+    "event_type": "escenico",
+    "photos": [
+      "/media/eventos/itagui-escenario.webp",
+      "/media/eventos/itagui-elenco.webp"
+    ],
+    "photo_alt": [
+      "El elenco de Tropicalísimo Show en el escenario de las Fiestas de Itagüí.",
+      "Bailarines de Tropicalísimo Show durante la presentación en Itagüí."
+    ],
+    "related_titles": [
+      "Shows y performances",
+      "Música en vivo"
+    ]
+  },
+  {
+    "title": "Fiesta de SURA en The Brown",
+    "description": "HL Producciones participó con su elenco en la fiesta de SURA en The Brown. Creamos experiencias únicas e inolvidables.",
+    "event_type": "empresarial",
+    "photos": [
+      "/media/eventos/sura-escenario.webp",
+      "/media/eventos/sura-the-brown.webp"
+    ],
+    "photo_alt": [
+      "Elenco de HL Producciones en el escenario de la fiesta de SURA en The Brown.",
+      "Pantalla con el logo de SURA en el escenario de The Brown."
+    ],
+    "related_titles": [
+      "Producción artística para eventos",
+      "Shows y performances"
+    ]
+  }
+]

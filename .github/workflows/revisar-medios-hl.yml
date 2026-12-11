@@ -1,39 +1,73 @@
-name: Preparar fotos confirmadas de HL
+name: Verificar los casos de Itagüí y SURA
 on:
   push:
     branches: [codex/hl-publicar-casos]
 permissions:
   contents: read
 jobs:
-  prepare:
+  build:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        photo: [itagui-escenario, itagui-elenco, sura-escenario, sura-the-brown]
     steps:
-      - run: python -m pip install Pillow
-      - name: Preparar foto para la web
-        env:
-          PHOTO: ${{ matrix.photo }}
+      - uses: actions/checkout@v4
+      - run: docker build --progress=plain .
+  production:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - run: python -m pip install beautifulsoup4 Pillow
+      - name: Comprobar los casos publicados por HTTPS
         run: |
           python - <<'PY'
-          from base64 import b64encode
+          import time
           from io import BytesIO
-          from os import environ
           from urllib.request import Request, urlopen
-          from PIL import Image, ImageOps
+          from bs4 import BeautifulSoup
+          from PIL import Image
 
-          sources = {"itagui-escenario":"1w6Ox2TSI5y52VMkUIHhGSf_exiALeeZQ","itagui-elenco":"1qYykfVjDK-NS7amZ14y5BAt3PmxjByMF","sura-escenario":"1XJaThyf2OCOrqbV8KuTeStkbEra8zRhm","sura-the-brown":"1A3NHXHxdmleb4RsLSLaxOTS15A-KWd3Z"}
-          file_id = sources[environ['PHOTO']]
-          query = Request(f'https://drive.google.com/thumbnail?id={file_id}&sz=w1600', headers={'User-Agent': 'Mozilla/5.0'})
-          with urlopen(query, timeout=20) as response:
-              photo = ImageOps.exif_transpose(Image.open(BytesIO(response.read()))).convert('RGB')
-          assert max(photo.size) >= 700, photo.size
-          photo.thumbnail((1440, 1440), Image.Resampling.LANCZOS)
-          result = BytesIO()
-          photo.save(result, 'WEBP', quality=83, method=6)
-          print(f'HL_SIZE {photo.width} {photo.height} {len(result.getvalue())}')
-          encoded = b64encode(result.getvalue()).decode()
-          for offset in range(0, len(encoded), 8000):
-              print('HL_IMAGE ' + encoded[offset:offset+8000])
+          origins = ['https://hlproducciones.com', 'https://hl-producciones-production.up.railway.app']
+          content = {
+              'Fiestas de Itagüí': ['Tropicalísimo Show', 'Merenguísimo Show', 'Piano Show Live Experience', 'distintas ediciones'],
+              'Fiesta de SURA en The Brown': ['SURA', 'The Brown', 'Creamos experiencias únicas e inolvidables.'],
+          }
+
+          def get(origin, path):
+              with urlopen(Request(origin + path, headers={'User-Agent': 'HL copy review'}), timeout=20) as response:
+                  assert response.status == 200
+                  return response.read()
+
+          def page(origin, path):
+              return BeautifulSoup(get(origin, path), 'html.parser')
+
+          for attempt in range(34):
+              try:
+                  for origin in origins:
+                      portfolio = page(origin, '/portafolio')
+                      assert all(title in portfolio.get_text() for title in content)
+                  break
+              except (AssertionError, OSError):
+                  time.sleep(15)
+          else:
+              raise AssertionError('Los casos aún no aparecen en Portafolio en ambos dominios')
+
+          for origin in origins:
+              portfolio = page(origin, '/portafolio')
+              experiences = page(origin, '/experiencias')
+              corporate = page(origin, '/eventos-empresariales')
+              assert 'Fiesta de SURA en The Brown' in corporate.get_text()
+              assert 'Fiestas de Itagüí' not in corporate.get_text()
+              assert all(title in experiences.select_one('[aria-labelledby="experience-cases-heading"]').get_text() for title in content)
+              links = {anchor.select_one('h3').get_text(' ', strip=True): anchor['href']
+                       for anchor in portfolio.select('[aria-labelledby="cases-heading"] .preview-card > a')}
+              for title, expected in content.items():
+                  path = links[title]
+                  detail = page(origin, path)
+                  assert all(fragment in detail.get_text(' ', strip=True) for fragment in expected)
+                  media = detail.select('.catalog-detail .photos img')
+                  assert len(media) == 2 and all(photo['alt'] for photo in media)
+                  for photo in media:
+                      image = Image.open(BytesIO(get(origin, photo['src'])))
+                      assert image.format == 'WEBP' and max(image.size) >= 900
+                      image.verify()
+                  print(f'HL_CASE_OK {origin}{path} · {title}')
           PY
