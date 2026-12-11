@@ -46,6 +46,7 @@
   <section class="collection-section" aria-labelledby="company-concepts">
     <h2 id="company-concepts">Conceptos para explorar</h2>
     <ul class="preview-grid">
+      {% set show_preview_category = concepts|map(attribute='category')|unique|list|length > 1 %}
       {% for record in concepts %}{% set preview_section = 'conceptos' %}{% include 'catalog-preview.html' %}{% endfor %}
     </ul>
   </section>

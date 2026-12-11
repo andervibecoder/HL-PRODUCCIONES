@@ -161,7 +161,8 @@ def current():
     previous_defaults = {
         "f10": ("Conceptos",),
         "f37": ("Experiencias",),
-        "f55": ("Cuéntanos la fecha, la ciudad y lo que imaginas para tu evento.",),
+        "f55": ("Cuéntanos la fecha, la ciudad y lo que imaginas para tu evento.",
+                "Comparte los datos básicos de tu evento y elige cómo prefieres que te contactemos."),
         "f17": ("Una experiencia\nfuera de lo común.",),
         "f18": ("Performance, vestuario y producción\npara eventos memorables.",
                 "Shows y performances temáticos para eventos empresariales, celebraciones y grandes escenarios en Medellín y municipios cercanos."),
@@ -530,7 +531,7 @@ def catalog_activity():
 def render_module(section, **context):
     card = context.get("selected_card")
     path = url_for("module_page", section=section, ficha=card["id"] if card else None)
-    description = (card.get("description") or "").strip() if card else ""
+    description = (card.get("description") or card.get("includes") or "").strip() if card else ""
     photos = (card.get("photos") or []) if card else []
     records = catalog_rows(section) if section != "contacto" and not card else []
     proposals = []
@@ -869,6 +870,24 @@ def seed_editorial():
 
 
 seed_editorial()
+
+# Clear the two repeated brochure introductions and keep a restorable version.
+with closing(database()) as conn, conn:
+    if conn.execute("INSERT OR IGNORE INTO imports VALUES ('conceptos-textos-and-230')").rowcount:
+        repeated_intros = {
+            "Conecta tu evento con la fuerza de la naturaleza, transformando tu espacio en una experiencia "
+            "sensorial única, Creamos una puesta en escena basada en el elemento que elijas",
+            "Elegancia absoluta, presencia escénica y lujo en cada detalle. Convierte tu evento en una referencia de "
+            "sofisticación y alto nivel. Agenda hoy tu producción exclusiva",
+        }
+        rows = conn.execute("SELECT id, revision, position, content FROM catalog WHERE section='conceptos'").fetchall()
+        for key, revision, position, raw in rows:
+            content = json.loads(raw)
+            if " ".join((content.get("description") or "").split()) in repeated_intros:
+                archive_card(conn, "conceptos", key, (revision, position, raw))
+                content["description"] = ""
+                conn.execute("UPDATE catalog SET content=?, revision=revision+1 WHERE id=?",
+                             (json.dumps(content, ensure_ascii=False), key))
 
 
 def content_files(values, keys):

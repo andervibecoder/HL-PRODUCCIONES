@@ -22,7 +22,7 @@
     {{ edit_link('Editar ficha', url_for('editor', en_pagina=1, modulo=section, ficha=record.id)) }}
     {% if selected_card %}<h1>{{ record.title }}</h1>{% else %}<h2>{{ record.title }}</h2>{% endif %}
     {% if section == 'conceptos' and record.get('category') %}<p>{{ record.category }}</p>{% endif %}
-    {% if section == 'experiencias' and record.get('experience_kind') == 'propuesta' %}<p>Propuesta temática adaptable a tu evento.</p>{% endif %}
+    {% if section == 'experiencias' and record.get('experience_kind') == 'propuesta' %}<p>Propuesta temática</p>{% endif %}
     {% if section == 'experiencias' and record.get('event_type') %}<p>{{ event_types.get(record.event_type, '') }}</p>{% endif %}
     <div class="card-actions">
       <a class="card-quote" data-card-quote href="{{ url_for('module_page', section='contacto', ficha=record.id, _anchor='solicitud') }}">{{ "Cotizar este concepto" if section == "conceptos" else "Solicitar cotización" }}</a>
@@ -30,11 +30,11 @@
       <span class="share-status" data-share-status role="status" hidden></span>
     </div>
     {% if record.description %}<p>{{ record.description }}</p>{% endif %}
-    {% if section == 'conceptos' %}
+    {% if section == 'conceptos' and (record.includes or record.ideal_for or record.customization) %}
     <dl class="concept-details">
-      <div><dt>Qué incluye</dt><dd>{{ record.get('includes') or 'La propuesta detalla el vestuario, el elenco y el formato del show según el evento.' }}</dd></div>
-      <div><dt>Ideal para</dt><dd>{{ record.get('ideal_for') or 'Eventos con una puesta en escena inspirada en esta temática.' }}</dd></div>
-      <div><dt>Personalización</dt><dd>{{ record.get('customization') or 'Cuéntanos el espacio, el tipo de evento y la ambientación que buscas para preparar la propuesta.' }}</dd></div>
+      {% for field, label in [('includes', 'Qué incluye'), ('ideal_for', 'Ideal para'), ('customization', 'Personalización')] %}
+      {% if record.get(field) %}<div><dt>{{ label }}</dt><dd>{{ record[field] }}</dd></div>{% endif %}
+      {% endfor %}
     </dl>
     {% endif %}
     {% if record.quote and record.get('experience_kind') != 'propuesta' %}<blockquote>«{{ record.quote }}»{% if record.client %}<cite>{{ record.client }}</cite>{% endif %}</blockquote>{% endif %}

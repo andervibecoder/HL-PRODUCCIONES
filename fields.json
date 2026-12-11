@@ -315,7 +315,7 @@
     "group": "Contacto",
     "label": "Descripción de contacto",
     "kind": "text",
-    "default": "Comparte los datos básicos de tu evento y elige cómo prefieres que te contactemos."
+    "default": ""
   },
   "f56": {
     "group": "Portada",

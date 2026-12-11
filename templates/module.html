@@ -18,10 +18,6 @@
   {{ edit_link('Editar contacto', url_for('editor', en_pagina=1, grupo='Contacto')) }}
   <h1>{{ values.f52 }}</h1>{% if values.f55 %}<p class="lead">{{ values.f55 }}</p>{% endif %}
   {% include 'lead-form.html' %}
-  <div class="channels">
-    <a href="{{ values.f46 }}"><strong>Escríbenos por {{ values.f47 }}</strong></a>
-    <a href="{{ values.f50 }}"><strong>{{ values.f51 }}</strong></a>
-  </div>
 {% elif selected_card %}
   <nav aria-label="Volver a la sección" class="collection-back">
     <a href="{{ url_for('module_page', section=section, categoria=selected_card.get('category') if section == 'conceptos' else None) }}">← {{ module_title }}</a>
@@ -60,28 +56,27 @@
     {% if proposals %}
     <section class="collection-section" aria-labelledby="proposals-heading">
       <h2 id="proposals-heading">Propuestas temáticas</h2>
-      <p>Ejemplos que podemos adaptar a tu evento. Las imágenes muestran vestuario y conceptos del catálogo.</p>
+      <p>Imágenes de vestuarios del catálogo.</p>
       <ul class="preview-grid">
         {% for record in proposals %}{% set preview_section = 'experiencias' %}{% include 'catalog-preview.html' %}{% endfor %}
       </ul>
     </section>
     {% endif %}
+    {% if records %}
     <section class="collection-section" aria-labelledby="experience-cases-heading">
       <h2 id="experience-cases-heading">Eventos realizados</h2>
-      {% if records %}
       <div class="experience-cards">
         {% for record in records %}{% include 'catalog-card.html' %}{% endfor %}
       </div>
-      {% else %}
-      <p>Próximamente publicaremos aquí eventos realizados.</p>
-      {% endif %}
     </section>
+    {% endif %}
     {% if not records and not proposals %}
     <dl class="experience-summary">{% for t,d in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}{% if values[t] or values[d] %}<div><dt>{{ values[t] }}</dt><dd>{{ values[d] }}</dd></div>{% endif %}{% endfor %}</dl>
     {% endif %}
   {% elif records %}
     {% if section == 'portafolio' and cases %}<h2>Muestras del portafolio</h2>{% endif %}
     <ul class="preview-grid">
+      {% set show_preview_category = not category %}
       {% for record in records %}{% set preview_section = section %}{% include 'catalog-preview.html' %}{% endfor %}
     </ul>
   {% elif not cases %}

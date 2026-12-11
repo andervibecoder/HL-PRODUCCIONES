@@ -10,7 +10,7 @@
     {% endif %}
     <div class="preview-copy">
       <h3>{{ record.title }}</h3>
-      {% if record.get('category') %}<p>{{ record.category }}</p>{% endif %}
+      {% if show_preview_category|default(true) and record.get('category') %}<p>{{ record.category }}</p>{% endif %}
       {% if record.get('event_type') and event_types is defined %}<p>{{ event_types.get(record.event_type, '') }}</p>{% endif %}
       {% if preview_section == 'experiencias' and record.description %}<p>{{ record.description|truncate(145) }}</p>{% endif %}
     </div>

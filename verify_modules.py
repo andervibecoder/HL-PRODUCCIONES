@@ -41,6 +41,14 @@ with tempfile.TemporaryDirectory() as directory:
         assert b'class="site-header"' in page.data and b'class="site-footer"' in page.data, route
     home = client.get("/").data
     assert all(link in home for link in (b"/contacto#solicitud", b"/portafolio", b"/conceptos", b"/eventos-empresariales"))
+    home_main = home.split(b"<main>", 1)[1].split(b"</main>", 1)[0]
+    assert home_main.count(b'href="/conceptos"') == 1
+    contact_page = client.get("/contacto").get_data(as_text=True)
+    assert contact_page.count("Hablemos de tu evento.") == 1
+    assert contact_page.count('href="https://wa.me/573024646764"') == 1
+    assert contact_page.count('href="https://www.instagram.com/hlproducciones.co/"') == 1
+    assert "Comparte los datos básicos" not in contact_page
+    assert "Fecha estimada (opcional)" in contact_page
     assert b"/contacto?tipo=empresarial#solicitud" in client.get("/eventos-empresariales").data
     assert b'<option value="empresarial" selected>' in client.get("/contacto?tipo=empresarial").data
     sitemap = client.get("/sitemap.xml")
@@ -112,10 +120,17 @@ with tempfile.TemporaryDirectory() as directory:
             assert row["title"] and row["photos"], row
             assert all(Path("public" + url).is_file() for url in row["photos"])
     concept_details = ("includes", "ideal_for", "customization")
-    for concept in catalog_rows("conceptos"):
+    concepts = catalog_rows("conceptos")
+    assert sum(not concept["description"] for concept in concepts) == 7
+    for concept in concepts:
         detail = visitor.get(f"/conceptos?ficha={concept['id']}")
+        markup = detail.get_data(as_text=True)
         assert detail.status_code == 200
-        assert all(concept[field] in detail.get_data(as_text=True) for field in concept_details), concept["title"]
+        assert all(concept[field] in markup for field in concept_details), concept["title"]
+        assert "Conecta tu evento con la fuerza de la naturaleza" not in markup
+        assert "Elegancia absoluta, presencia escénica" not in markup
+        if not concept["description"]:
+            assert f'<meta name="description" content="{concept["includes"][:160]}">' in markup
 
     proposals = catalog_rows("experiencias")
     assert len(proposals) == 6 and all(row["experience_kind"] == "propuesta" for row in proposals)
@@ -123,12 +138,12 @@ with tempfile.TemporaryDirectory() as directory:
     assert catalog_rows("experiencias") == proposals
     experiences = visitor.get("/experiencias").get_data(as_text=True)
     portfolio = visitor.get("/portafolio").get_data(as_text=True)
-    assert 'id="proposals-heading"' in experiences and 'id="experience-cases-heading"' in experiences
+    assert 'id="proposals-heading"' in experiences and 'id="experience-cases-heading"' not in experiences
     for proposal in proposals:
         assert proposal["title"] in experiences and proposal["title"] not in portfolio
         assert visitor.get(proposal["photos"][0]).status_code == 200
         detail = visitor.get(f"/experiencias?ficha={proposal['id']}").get_data(as_text=True)
-        assert "Propuesta temática adaptable" in detail and proposal["related_cards"]
+        assert "<p>Propuesta temática</p>" in detail and proposal["related_cards"]
         assert all(f'/conceptos?ficha={key}' in detail for key in proposal["related_cards"])
 
     with client.session_transaction() as session:
@@ -190,6 +205,7 @@ with tempfile.TemporaryDirectory() as directory:
     category = origin_card["category"]
     filtered = client.get("/conceptos?" + urlencode({"categoria": category})).get_data(as_text=True)
     assert filtered.count('class="preview-card"') == sum(row["category"] == category for row in catalog_rows("conceptos"))
+    assert f"<p>{category}</p>" not in filtered
     for route in ("/", "/conceptos", "/portafolio", "/experiencias", "/contacto"):
         page = client.get(route)
         assert b"data-live-edit" in page.data and b"<dialog" in page.data, route
@@ -227,7 +243,7 @@ with tempfile.TemporaryDirectory() as directory:
     response = client.post(url, data=dict(csrf=csrf, carga=token, position="1", title="Evento de prueba", case_fields="1", event_type="empresarial", showcase="yes", related_cards=str(card_id), photo_alt="Artista durante el evento", quote="Testimonio de prueba", client="Cliente de prueba", photos_file=(BytesIO(Path("public/media/escena.webp").read_bytes()),"evento.webp")))
     assert response.status_code == 303
     experiences = client.get("/experiencias").get_data(as_text=True)
-    assert "Testimonio de prueba" in experiences and 'class="experience-cards"' in experiences
+    assert "Testimonio de prueba" in experiences and 'id="experience-cases-heading"' in experiences
     row = next(row for row in catalog_rows("experiencias") if row["title"] == "Evento de prueba")
     assert 'alt="Artista durante el evento"' in experiences
     assert "Evento de prueba" in client.get("/portafolio").get_data(as_text=True)

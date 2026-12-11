@@ -28,7 +28,7 @@
     <div class="intro-actions">
       <a class="boton" href="{{ url_for('module_page', section='contacto', _anchor='solicitud') }}">{{ values.f16 }}</a>
       <a href="{{ values.f22 }}">{{ values.f23 }}</a>
-      <a href="{{ values.f34 }}">Explorar catálogo</a>
+      <a href="{{ values.f34 }}">{{ values.f35 or 'Ver catálogo' }}</a>
     </div>
     <a class="intro-whatsapp" href="{{ values.f15 }}">{{ 'WhatsApp' if values.f15.startswith('https://wa.me/') else 'Otra forma de cotizar' }}</a>
   </div>
@@ -41,7 +41,7 @@
 {% set white = featured.get(values.f33|lower) %}
 <a class="concepto" href="{{ url_for('module_page', section='conceptos', ficha=golden.id) if golden and values.f30 == '/conceptos#ficha-16' else values.f30 }}">{% if values['f26'] == 'video' %}<video controls playsinline preload="metadata" class="" aria-label="{{ values['f25'] }}" src="{{ values['f24'] }}"></video>{% else %}<img class="" src="{{ values['f24'] }}" alt="{{ values['f25'] }}">{% endif %}<span>{{ values['f31'] }}</span></a>
 <a class="concepto" href="{{ url_for('module_page', section='conceptos', ficha=white.id) if white and values.f32 == '/conceptos#ficha-17' else values.f32 }}">{% if values['f29'] == 'video' %}<video controls playsinline preload="metadata" class="" aria-label="{{ values['f28'] }}" src="{{ values['f27'] }}"></video>{% else %}<img class="" src="{{ values['f27'] }}" alt="{{ values['f28'] }}">{% endif %}<span>{{ values['f33'] }}</span></a>
-<a class="texto-link" href="{{ values['f34'] }}">{{ values['f35'] }}</a></section>
+</section>
 {{ edit_link('Editar experiencias destacadas', url_for('editor', en_pagina=1, grupo='Experiencias')) }}
 <section class="experiencias" id="experiencias"><h2 id="servicios">{{ values['f37'] }}</h2><dl class="experience-summary">
 {% for title, description in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}
