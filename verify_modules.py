@@ -142,13 +142,23 @@ with tempfile.TemporaryDirectory() as directory:
         if not concept["description"]:
             assert f'<meta name="description" content="{concept["includes"][:160]}">' in markup
 
-    proposals = catalog_rows("experiencias")
-    assert len(proposals) == 6 and all(row["experience_kind"] == "propuesta" for row in proposals)
+    experience_records = catalog_rows("experiencias")
+    proposals = [row for row in experience_records if row["experience_kind"] == "propuesta"]
+    cases = [row for row in experience_records if row["experience_kind"] == "realizado"]
+    assert len(proposals) == 6
+    assert {row["title"] for row in cases} == {"Fiestas de Itagüí", "Fiesta de SURA en The Brown"}
     seed_editorial()
-    assert catalog_rows("experiencias") == proposals
+    assert catalog_rows("experiencias") == experience_records
     experiences = visitor.get("/experiencias").get_data(as_text=True)
     portfolio = visitor.get("/portafolio").get_data(as_text=True)
-    assert 'id="proposals-heading"' in experiences and 'id="experience-cases-heading"' not in experiences
+    assert 'id="proposals-heading"' in experiences and 'id="experience-cases-heading"' in experiences
+    corporate = visitor.get("/eventos-empresariales").get_data(as_text=True)
+    assert "Fiesta de SURA en The Brown" in corporate and "Fiestas de Itagüí" not in corporate
+    for case in cases:
+        assert case["title"] in experiences and case["title"] in portfolio
+        assert all(visitor.get(photo).status_code == 200 for photo in case["photos"])
+        detail = visitor.get(f"/experiencias?ficha={case['id']}").get_data(as_text=True)
+        assert case["description"] in detail and "Servicios y conceptos relacionados" in detail
     for proposal in proposals:
         assert proposal["title"] in experiences and proposal["title"] not in portfolio
         assert visitor.get(proposal["photos"][0]).status_code == 200
@@ -302,7 +312,7 @@ with tempfile.TemporaryDirectory() as directory:
     with sqlite3.connect(restored / "contenido.sqlite") as snapshot:
         assert snapshot.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert snapshot.execute("SELECT count(*) FROM leads").fetchone()[0] == 1
-        assert snapshot.execute("SELECT count(*) FROM catalog WHERE section='experiencias'").fetchone()[0] == len(proposals) + 1
+        assert snapshot.execute("SELECT count(*) FROM catalog WHERE section='experiencias'").fetchone()[0] == len(experience_records) + 1
     assert (restored / row["video"].lstrip("/")).stat().st_size == total
     assert (restored / row["photos"][0].lstrip("/")).read_bytes() == Path("public/media/escena.webp").read_bytes()
     url = f"/admin?modulo=experiencias&ficha={row['id']}"

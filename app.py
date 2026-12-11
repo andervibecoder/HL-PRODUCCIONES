@@ -941,6 +941,32 @@ with closing(database()) as conn, conn:
                              (json.dumps(content, ensure_ascii=False), key))
 
 
+# Publish the two event cases confirmed by HL.
+with closing(database()) as conn, conn:
+    if conn.execute("INSERT OR IGNORE INTO imports VALUES ('eventos-itagui-sura-and-231')").rowcount:
+        event_cases = json.loads(Path("casos.json").read_text(encoding="utf-8"))
+        position, = conn.execute("SELECT COALESCE(MAX(position), 0) FROM catalog WHERE section='experiencias'").fetchone()
+        existing = {
+            title.casefold() for title, in conn.execute("""
+                SELECT json_extract(content, '$.title') FROM catalog WHERE section='experiencias'
+            """)
+        }
+        services = {
+            title: key for key, title in conn.execute("""
+                SELECT id, json_extract(content, '$.title') FROM catalog WHERE section='portafolio'
+            """)
+        }
+        for event_case in event_cases:
+            if event_case["title"].casefold() in existing:
+                continue
+            position += 1
+            related = event_case.pop("related_titles")
+            event_case.update(experience_kind="realizado", showcase=True, video="", quote="", client="",
+                              related_cards=[services[title] for title in related if title in services])
+            conn.execute("INSERT INTO catalog (id, section, position, revision, content) VALUES (?, 'experiencias', ?, 0, ?)",
+                         (next_catalog_id(conn), position, json.dumps(event_case, ensure_ascii=False)))
+
+
 def content_files(values, keys):
     names = set()
     for key in keys:
