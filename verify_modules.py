@@ -165,6 +165,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert 'id="proposals-heading"' in experiences and 'id="experience-cases-heading"' in experiences
     corporate = visitor.get("/eventos-empresariales").get_data(as_text=True)
     assert "Fiesta de SURA en The Brown" in corporate and "Fiestas de Itagüí" not in corporate
+    contextual_quote = app.test_client()
     for case in cases:
         assert case["title"] in experiences and case["title"] not in portfolio
         for photo in case["photos"]:
@@ -175,8 +176,8 @@ with tempfile.TemporaryDirectory() as directory:
         assert case["photos"][0].removesuffix(".webp") + ".variant-320.webp" in experiences
         if case["event_type"] == "empresarial":
             contact_url = f"/contacto?ficha={case['id']}"
-            assert b'<option value="empresarial" selected>' in visitor.get(contact_url).data
-            assert b'<option value="social" selected>' in visitor.get(contact_url + "&tipo=social").data
+            assert b'<option value="empresarial" selected>' in contextual_quote.get(contact_url).data
+            assert b'<option value="social" selected>' in contextual_quote.get(contact_url + "&tipo=social").data
         detail = visitor.get(f"/experiencias?ficha={case['id']}").get_data(as_text=True)
         assert case["description"] in detail and "Servicios y conceptos relacionados" in detail
     for proposal in proposals:
@@ -194,7 +195,7 @@ with tempfile.TemporaryDirectory() as directory:
     panel_url = f"/admin?modulo=experiencias&ficha={proposal['id']}"
     panel = client.get(panel_url).get_data(as_text=True)
     assert '<option value="propuesta" selected>' in panel
-    assert b'<option value="empresarial" selected>' in visitor.get(f"/contacto?ficha={proposal['id']}").data
+    assert b'<option value="empresarial" selected>' in contextual_quote.get(f"/contacto?ficha={proposal['id']}").data
     with client.session_transaction() as session:
         proposal_csrf = session["csrf"]
     edit = client.post(panel_url, data={
