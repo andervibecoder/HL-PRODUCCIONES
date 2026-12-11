@@ -1,0 +1,12 @@
+name: Verificar contenido editorial de HL
+on: push
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar y verificar migración, edición y publicación
+        run: docker build --progress=plain .
