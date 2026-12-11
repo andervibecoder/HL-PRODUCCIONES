@@ -12,12 +12,12 @@ jobs:
       - run: |
           python - <<'PY'
           from concurrent.futures import ThreadPoolExecutor
-          from urllib.request import urlopen
+          from urllib.request import Request, urlopen
           from bs4 import BeautifulSoup
 
           origin = 'https://hlproducciones.com'
           def get(path):
-              return BeautifulSoup(urlopen(origin + path, timeout=15).read(), 'html.parser')
+              return BeautifulSoup(urlopen(Request(origin + path, headers={'User-Agent': 'HL copy review'}), timeout=15).read(), 'html.parser')
           def detail(path):
               card = get(path).select_one('.catalog-detail')
               print('FICHA', path, card.select_one('h1').get_text(' ', strip=True), repr([p.get_text(' ',strip=True) for p in card.select('.copy > p')]), [x['src'] for x in card.select('.photos > img')][:1])
