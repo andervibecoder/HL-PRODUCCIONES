@@ -1,0 +1,59 @@
+name: Revisar fotos de eventos HL
+on:
+  push:
+    branches: [codex/hl-publicar-casos]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        event: [itagui, sura]
+    steps:
+      - run: python -m pip install Pillow
+      - name: Revisar las fotos disponibles
+        env:
+          CASE: ${{ matrix.event }}
+        run: |
+          python - <<'PY'
+          from base64 import b64encode
+          from concurrent.futures import ThreadPoolExecutor
+          from io import BytesIO
+          from os import environ
+          from urllib.request import Request, urlopen
+          from PIL import Image, ImageDraw, ImageOps
+
+          candidates = {"itagui":[["IMG_0819.JPG","15jlfvYEzBVJp2Pq5xX2oDNzFccrhT3fm"],["IMG_0821.JPG","1w6Ox2TSI5y52VMkUIHhGSf_exiALeeZQ"],["IMG_0697.JPG","1lq25BCElePgIOa5YnRs71zQiNEVn73WE"],["IMG_0727.JPG","1rgDmhWTroMQFE7mi3SOgQygV-Stvdt-Q"],["IMG_0698.JPG","1I-EUZ6DuRxVSSobLKYzxcYe-kqZE_kNF"],["IMG_0916.JPG","1n3teMAb57QO4rb-K2VzPUW3lo7No7TpE"],["IMG_0694.JPG","16Ve0r8x2EzK-cNnncmO6gX0PbZ0TdFOW"],["IMG_0835.JPG","1XDcbDadq5G-ezwoHJP5M1Fzi9IJ8lq-Y"],["IMG_0887.JPG","1WmJgANJTBt3eodVyda5Y3QOmjbSvV4gH"],["IMG_0849.JPG","1vLRysluGilxHA6q62cZyMz4uYsCjQGvL"],["IMG_0913.JPG","1qYykfVjDK-NS7amZ14y5BAt3PmxjByMF"],["IMG_0829.JPG","1XwJQHG0SPYA_Cus4o_hGnet9j7QOPxbj"]],"sura":[["20260709_205706.jpg","1u9Hz9JagRWYj1pZQIQBWw0zlZTRAwpat"],["20260709_205703.jpg","1XJaThyf2OCOrqbV8KuTeStkbEra8zRhm"],["20260709_205704.jpg","1ePOut37p-KASr1fSYdJ0eVcRUyTv-WhD"],["20260709_205652.jpg","1A3NHXHxdmleb4RsLSLaxOTS15A-KWd3Z"],["20260709_171038.jpg","1Ao7wjgWkjxUzKj-xPF0dL6Fe4ctNuqVE"],["20260709_171045.jpg","1eRZ-XfLzjsOUUrl3e31exdV-dm3H7Q-6"],["20260709_171025.jpg","1hjX1sIVVQyBhViBNfya04o1fVNF053-8"],["20260709_170932.jpg","1rkmMWgOcHftKc6ZitSiFLev5NbrRg3iK"],["20260709_162259.jpg","13hcJXh7LiIunoxtvXWjIKwe93X9uKM7S"],["20260709_162248.jpg","19CQZqcd4XWkZnIQEi8242ktX6XEw2qPb"],["20260709_162247.jpg","1KNPppFCKF7GCAwYauzcNokVEwVNZFWSN"],["20260709_162231.jpg","1pEx0mNeFCFH9yqjMr6jXOkIIdqKcxZE_"]]}
+          name = environ['CASE']
+
+          def thumbnail(item):
+              title, file_id = item
+              for url in (
+                  f'https://drive.google.com/thumbnail?id={file_id}&sz=w600',
+                  f'https://lh3.googleusercontent.com/d/{file_id}=w600',
+              ):
+                  try:
+                      with urlopen(Request(url, headers={'User-Agent': 'Mozilla/5.0'}), timeout=15) as response:
+                          return ImageOps.exif_transpose(Image.open(BytesIO(response.read())))
+                  except (OSError, ValueError) as error:
+                      print(title, type(error).__name__, getattr(error, 'code', ''), url.split('/')[2])
+              return None
+
+          photos = candidates[name]
+          sheet = Image.new('RGB', (640, ((len(photos) + 3) // 4) * 133), '#222')
+          draw = ImageDraw.Draw(sheet)
+          with ThreadPoolExecutor(max_workers=5) as pool:
+              for index, (item, img) in enumerate(zip(photos, pool.map(thumbnail, photos))):
+                  x, y = index % 4 * 160, index // 4 * 133
+                  if img:
+                      img.thumbnail((156, 113))
+                      sheet.paste(img, (x+(160-img.width)//2, y))
+                  draw.text((x+4, y+114), f'{index+1} {item[0]}', fill='white')
+          buffer = BytesIO()
+          sheet.save(buffer, 'JPEG', quality=74, optimize=True)
+          encoded = b64encode(buffer.getvalue()).decode()
+          for index in range(0,len(encoded),8000):
+              print('HL_SHEET ' + encoded[index:index+8000])
+          PY
