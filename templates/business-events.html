@@ -35,11 +35,11 @@
     {% endif %}
   </section>
   <section class="collection-section" aria-labelledby="company-services">
-    <h2 id="company-services">Servicios para tu evento</h2>
+    <h2 id="company-services">Qué puedes contratar</h2>
     <dl class="experience-summary">
-      {% for title, detail in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}
-      {% if values[title] or values[detail] %}<div><dt>{{ values[title] }}</dt><dd>{{ values[detail] }}</dd></div>{% endif %}
-      {% endfor %}
+      <div><dt>Lanzamientos</dt><dd>Una apertura coreográfica, vestuario temático y una entrada de artistas coordinada con la presentación del producto.</dd></div>
+      <div><dt>Activaciones de marca</dt><dd>Personajes itinerantes, intervenciones de baile y puntos de fotografía durante la recepción o la actividad principal.</dd></div>
+      <div><dt>Celebraciones de empresa</dt><dd>Shows para premiaciones y aniversarios, música en vivo o un DJ para la recepción y la pista.</dd></div>
     </dl>
   </section>
   {% if concepts %}

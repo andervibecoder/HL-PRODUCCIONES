@@ -1,29 +1,130 @@
-name: Inventario editorial de HL
+name: Verificar encuadres y contenido HL
 on:
   push:
     branches: [codex/hl-verificar-encuadres]
 permissions:
   contents: read
 jobs:
-  audit:
+  browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
-      - run: python -m pip install beautifulsoup4
-      - run: |
+      - uses: actions/checkout@v4
+      - run: docker build -t hl-editor-test .
+      - run: docker run -d --rm --name hl-editor-test -p 8080:8080 -e HL_ADMIN_PASSWORD=isolated-test-password-231 hl-editor-test
+      - run: python -m pip install playwright Pillow
+      - run: python -m playwright install chromium
+      - name: Probar encuadre y publicación en Chromium
+        run: |
           python - <<'PY'
+          from io import BytesIO
+          from PIL import Image
+          from playwright.sync_api import sync_playwright, expect
+
+          base = 'http://localhost:8080'
+          pic = BytesIO()
+          Image.new('RGB', (300, 700), '#8f5129').save(pic, 'PNG')
+          path = '/admin?modulo=conceptos&ficha=1'
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page(viewport={'width': 1440, 'height': 900})
+              page.goto(base + path)
+              page.locator('input[name="clave"]').fill('isolated-test-password-231')
+              page.locator('form').first.evaluate('form => form.requestSubmit()')
+              page.goto(base + path)
+              expect(page.locator('[data-photo-editor]')).to_be_visible()
+              expect(page.locator('[data-photo-fit]')).to_have_value('contain')
+              page.locator('input[name="photos_file"]').set_input_files({
+                  'name': 'retrato.png', 'mimeType': 'image/png', 'buffer': pic.getvalue(),
+              })
+              image = page.locator('[data-photo-preview] img')
+              image.scroll_into_view_if_needed()
+              page.wait_for_function("document.querySelector('[data-photo-preview] img').naturalWidth === 300")
+              expect(page.locator('[data-photo-choice] option:checked')).to_have_text('Nueva · retrato.png')
+              page.locator('[data-photo-fit]').select_option('cover')
+              box = image.bounding_box()
+              x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+              page.mouse.move(x, y)
+              page.mouse.down()
+              page.mouse.move(x, y + 35, steps=6)
+              page.mouse.up()
+              position = int(page.locator('[data-photo-y]').input_value())
+              assert 0 <= position < 50, position
+              page.get_by_role('button', name='Publicar ficha').click()
+              expect(page).to_have_url(base + '/admin?modulo=conceptos')
+              page.goto(base + path)
+              page.locator('[data-photo-choice]').select_option(index=page.locator('[data-photo-choice] option').count() - 1)
+              expect(page.locator('[data-photo-fit]')).to_have_value('cover')
+              expect(page.locator('[data-photo-y]')).to_have_value(str(position))
+              for viewport in ({'width': 1440, 'height': 900}, {'width': 390, 'height': 844}):
+                  public = browser.new_page(viewport=viewport, is_mobile=viewport['width'] == 390, has_touch=viewport['width'] == 390)
+                  public.goto(base + '/conceptos')
+                  expect(public.locator('.preview-card')).to_have_count(38)
+                  assert public.locator('.preview-card img').first.evaluate("el => getComputedStyle(el).objectFit") == 'contain'
+                  public.goto(base + '/conceptos?ficha=1')
+                  originals = public.locator('.catalog-detail .photos img')
+                  assert originals.first.evaluate("el => getComputedStyle(el).objectFit") == 'contain'
+                  assert originals.last.evaluate("el => getComputedStyle(el).objectFit") == 'cover'
+                  assert originals.last.evaluate("el => getComputedStyle(el).objectPosition") == f'50% {position}%'
+                  assert public.evaluate('document.documentElement.scrollWidth === innerWidth')
+              browser.close()
+          print('Chromium 1440 y 390 px: foto completa, carga local, arrastre, persistencia y encuadre público verificados.')
+          PY
+  production:
+    needs: browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - run: python -m pip install beautifulsoup4 Pillow
+      - name: Verificar ambas URL de producción
+        run: |
+          python - <<'PY'
+          import base64
+          import time
           from concurrent.futures import ThreadPoolExecutor
+          from io import BytesIO
           from urllib.request import Request, urlopen
           from bs4 import BeautifulSoup
+          from PIL import Image, ImageOps, ImageDraw
 
-          origin = 'https://hlproducciones.com'
-          def get(path):
-              return BeautifulSoup(urlopen(Request(origin + path, headers={'User-Agent': 'HL copy review'}), timeout=15).read(), 'html.parser')
-          def detail(path):
-              card = get(path).select_one('.catalog-detail')
-              print('FICHA', path, card.select_one('h1').get_text(' ', strip=True), repr([p.get_text(' ',strip=True) for p in card.select('.copy > p')]), [x['src'] for x in card.select('.photos > img')][:1])
-          for section in ('/conceptos', '/portafolio', '/experiencias'):
-              landing = get(section)
-              print('LISTADO', section, [(a.get_text(' ',strip=True), a['href']) for a in landing.select('header nav a')])
+          origins = ['https://hlproducciones.com', 'https://hl-producciones-production.up.railway.app']
+          def get(origin, path):
+              return urlopen(Request(origin + path, headers={'User-Agent': 'HL copy review'}), timeout=20).read()
+          def page(origin, path):
+              return BeautifulSoup(get(origin, path), 'html.parser')
+
+          for attempt in range(38):
+              try:
+                  for origin in origins:
+                      assert page(origin, '/').select_one('h1').get_text(' ', strip=True) == 'Shows y vestuarios para eventos en Medellín'
+                  break
+              except (AssertionError, OSError):
+                  time.sleep(15)
+          else:
+              raise AssertionError('La portada nueva todavía no aparece en ambos dominios')
+
+          for origin in origins:
+              home = page(origin, '/')
+              nav = [a.get_text(' ', strip=True) for a in home.select('header nav a')]
+              assert nav == ['Portafolio', 'Conceptos', 'Experiencias', 'Contacto'], nav
+              assert 'object-fit: var(--photo-fit, contain);' in get(origin, '/modulos.css').decode()
+              assert 'setPointerCapture' in get(origin, '/encuadre.js').decode()
+              portfolio = page(origin, '/portafolio')
+              assert 'Música en vivo' in portfolio.get_text() and 'Activaciones de marca y lanzamientos' in portfolio.get_text()
+              assert portfolio.select_one('main a[href="/contacto#solicitud"]')
+              assert all('AGENDA TU EXPERIENCIA' not in item.get_text() for item in portfolio.select('.preview-card'))
+              company = page(origin, '/eventos-empresariales').get_text()
+              assert all(title in company for title in ('Lanzamientos', 'Activaciones de marca', 'Celebraciones de empresa'))
+              assert page(origin, '/contacto').select_one('#solicitud form')
+              assert page(origin, '/experiencias').select_one('#proposals-heading')
+              catalog = page(origin, '/conceptos')
+              cards = [a['href'] for a in catalog.select('.preview-card > a')]
+              assert len(cards) == 38
               with ThreadPoolExecutor(max_workers=6) as pool:
-                  list(pool.map(detail, [a['href'] for a in landing.select('.preview-card > a')]))
+                  details = list(pool.map(lambda path: page(origin, path), cards))
+              introductions = [detail.select('.catalog-detail .copy > p')[1:] for detail in details]
+              remaining = [el.get_text(' ', strip=True) for items in introductions for el in items]
+              assert remaining == ['El montaje puede incluir personajes de catrina y música de mariachi.'], remaining
+              assert all(detail.select_one('.concept-details') and detail.select_one('.catalog-detail img') for detail in details)
+              print(f'{origin}: portada, menú, catálogo completo, portafolio, cotización, experiencias y recursos de encuadre verificados')
           PY
