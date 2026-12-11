@@ -8,13 +8,19 @@
 <form method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ entry.revision }}">
 <label>Nombre <input name="title" required value="{{ entry.title }}"></label>
-<label>{{ 'Qué produjo HL para este evento' if section == 'experiencias' else 'Descripción' }} <textarea name="description" rows="6">{{ entry.description }}</textarea></label>
+<label>Descripción <textarea name="description" rows="6">{{ entry.description }}</textarea></label>
 {% if section == 'conceptos' %}
 <label>Qué incluye <textarea name="includes" rows="2" maxlength="2000">{{ entry.get('includes', '') }}</textarea></label>
 <label>Para qué eventos funciona <textarea name="ideal_for" rows="2" maxlength="2000">{{ entry.get('ideal_for', '') }}</textarea></label>
 <label>Qué se puede personalizar <textarea name="customization" rows="2" maxlength="2000">{{ entry.get('customization', '') }}</textarea></label>
 {% elif section == 'experiencias' %}
 <input type="hidden" name="case_fields" value="1">
+<label>Tipo de publicación
+  <select name="experience_kind">
+    <option value="realizado"{% if entry.get('experience_kind', 'realizado') == 'realizado' %} selected{% endif %}>Evento realizado</option>
+    <option value="propuesta"{% if entry.get('experience_kind') == 'propuesta' %} selected{% endif %}>Propuesta temática</option>
+  </select>
+</label>
 <label>Tipo de evento
   <select name="event_type">
     <option value="">Sin especificar</option>
@@ -28,7 +34,7 @@
     {% endfor %}
   </select>
 </label>
-<label><input type="checkbox" name="showcase" value="yes"{% if entry.get('showcase', true) %} checked{% endif %}> Mostrar en el portafolio si tiene foto o video</label>
+<label><input type="checkbox" name="showcase" value="yes"{% if entry.get('showcase', true) %} checked{% endif %}> Mostrar el evento realizado en Portafolio si tiene foto o video</label>
 {% endif %}
 <label>Texto del botón de contacto <input name="button_text" value="{{ entry.get('button_text', '') }}" placeholder="Consultar por WhatsApp"></label>
 <label>Destino del botón <input name="button_url" value="{{ entry.get('button_url', '') }}" placeholder="Usar WhatsApp de la empresa"></label>
@@ -51,4 +57,4 @@
 {% if key != 'nueva' %}<details><summary>Eliminar ficha</summary>
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ entry.revision }}"><button name="accion" value="eliminar">Confirmar eliminación</button></form></details>{% endif %}
 {% else %}<a class="new-entry" href="/admin?modulo={{ section }}&amp;ficha=nueva">Crear ficha</a>
-<ol>{% for item in rows %}<li><a href="/admin?modulo={{ section }}&amp;ficha={{ item.id }}">{{ item.title }}</a></li>{% endfor %}</ol>{% endif %}{% endblock %}
+<ol>{% for item in rows %}<li><a href="/admin?modulo={{ section }}&amp;ficha={{ item.id }}">{{ item.title }}</a>{% if section == 'experiencias' and item.get('experience_kind') == 'propuesta' %} · Propuesta temática{% endif %}</li>{% endfor %}</ol>{% endif %}{% endblock %}

@@ -56,17 +56,34 @@
     </ul>
   </section>
   {% endif %}
-  {% if records and section == "experiencias" %}
-    <div class="experience-cards">
-      {% for record in records %}{% include 'catalog-card.html' %}{% endfor %}
-    </div>
+  {% if section == 'experiencias' %}
+    {% if proposals %}
+    <section class="collection-section" aria-labelledby="proposals-heading">
+      <h2 id="proposals-heading">Propuestas temáticas</h2>
+      <p>Ejemplos que podemos adaptar a tu evento. Las imágenes muestran vestuario y conceptos del catálogo.</p>
+      <ul class="preview-grid">
+        {% for record in proposals %}{% set preview_section = 'experiencias' %}{% include 'catalog-preview.html' %}{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <section class="collection-section" aria-labelledby="experience-cases-heading">
+      <h2 id="experience-cases-heading">Eventos realizados</h2>
+      {% if records %}
+      <div class="experience-cards">
+        {% for record in records %}{% include 'catalog-card.html' %}{% endfor %}
+      </div>
+      {% else %}
+      <p>Próximamente publicaremos aquí eventos realizados.</p>
+      {% endif %}
+    </section>
+    {% if not records and not proposals %}
+    <dl class="experience-summary">{% for t,d in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}{% if values[t] or values[d] %}<div><dt>{{ values[t] }}</dt><dd>{{ values[d] }}</dd></div>{% endif %}{% endfor %}</dl>
+    {% endif %}
   {% elif records %}
     {% if section == 'portafolio' and cases %}<h2>Muestras del portafolio</h2>{% endif %}
     <ul class="preview-grid">
       {% for record in records %}{% set preview_section = section %}{% include 'catalog-preview.html' %}{% endfor %}
     </ul>
-  {% elif section == 'experiencias' %}
-    <dl class="experience-summary">{% for t,d in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}{% if values[t] or values[d] %}<div><dt>{{ values[t] }}</dt><dd>{{ values[d] }}</dd></div>{% endif %}{% endfor %}</dl>
   {% elif not cases %}
     <p>Próximamente publicaremos nuevas fichas.</p>
   {% endif %}

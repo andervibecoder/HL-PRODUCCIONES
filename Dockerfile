@@ -9,7 +9,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY app.py fields.json lead_mail.py gunicorn.conf.py ./
+COPY app.py fields.json editorial.json lead_mail.py gunicorn.conf.py ./
 COPY --from=catalogs /catalog/catalogos.json ./
 COPY templates/ templates/
 COPY public/ public/

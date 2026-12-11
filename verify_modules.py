@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as directory:
             )
         """)
         legacy.execute("INSERT INTO lead_followup VALUES (999, 'cerrada', 'Seguimiento histórico', '2026-01-01', 3)")
-    from app import app, catalog_rows
+    from app import app, catalog_rows, seed_editorial
     from lead_mail import send_notice
     with sqlite3.connect(Path(directory) / "contenido.sqlite") as migrated:
         assert migrated.execute("""
@@ -111,10 +111,45 @@ with tempfile.TemporaryDirectory() as directory:
         for row in rows:
             assert row["title"] and row["photos"], row
             assert all(Path("public" + url).is_file() for url in row["photos"])
+    concept_details = ("includes", "ideal_for", "customization")
+    for concept in catalog_rows("conceptos"):
+        detail = visitor.get(f"/conceptos?ficha={concept['id']}")
+        assert detail.status_code == 200
+        assert all(concept[field] in detail.get_data(as_text=True) for field in concept_details), concept["title"]
+
+    proposals = catalog_rows("experiencias")
+    assert len(proposals) == 6 and all(row["experience_kind"] == "propuesta" for row in proposals)
+    seed_editorial()
+    assert catalog_rows("experiencias") == proposals
+    experiences = visitor.get("/experiencias").get_data(as_text=True)
+    portfolio = visitor.get("/portafolio").get_data(as_text=True)
+    assert 'id="proposals-heading"' in experiences and 'id="experience-cases-heading"' in experiences
+    for proposal in proposals:
+        assert proposal["title"] in experiences and proposal["title"] not in portfolio
+        assert visitor.get(proposal["photos"][0]).status_code == 200
+        detail = visitor.get(f"/experiencias?ficha={proposal['id']}").get_data(as_text=True)
+        assert "Propuesta temática adaptable" in detail and proposal["related_cards"]
+        assert all(f'/conceptos?ficha={key}' in detail for key in proposal["related_cards"])
+
     with client.session_transaction() as session:
         csrf = session["csrf"]
     assert client.post("/admin", data={"csrf":csrf,"clave":os.environ["HL_ADMIN_PASSWORD"]}).status_code == 303
     assert client.get("/admin?modulo=experiencias&ficha=nueva").status_code == 200
+    proposal = proposals[0]
+    panel_url = f"/admin?modulo=experiencias&ficha={proposal['id']}"
+    panel = client.get(panel_url).get_data(as_text=True)
+    assert '<option value="propuesta" selected>' in panel
+    with client.session_transaction() as session:
+        proposal_csrf = session["csrf"]
+    edit = client.post(panel_url, data={
+        "csrf": proposal_csrf, "revision": proposal["revision"], "title": proposal["title"],
+        "position": proposal["position"], "description": "Propuesta editada en el panel",
+        "photos": proposal["photos"][0], "case_fields": "1", "experience_kind": "propuesta",
+        "event_type": proposal["event_type"], "related_cards": proposal["related_cards"], "showcase": "yes",
+    })
+    assert edit.status_code == 303
+    assert "Propuesta editada en el panel" in client.get("/experiencias").get_data(as_text=True)
+    assert proposal["title"] not in client.get("/portafolio").get_data(as_text=True)
     assert client.get("/admin/solicitudes/nuevas").json["count"] == 1
     backup = client.get("/admin/solicitudes/respaldo")
     backup_path = Path(directory) / "test-backup.sqlite"
@@ -193,7 +228,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert response.status_code == 303
     experiences = client.get("/experiencias").get_data(as_text=True)
     assert "Testimonio de prueba" in experiences and 'class="experience-cards"' in experiences
-    row = catalog_rows("experiencias")[0]
+    row = next(row for row in catalog_rows("experiencias") if row["title"] == "Evento de prueba")
     assert 'alt="Artista durante el evento"' in experiences
     assert "Evento de prueba" in client.get("/portafolio").get_data(as_text=True)
     assert "Evento de prueba" in client.get("/eventos-empresariales").get_data(as_text=True)
@@ -211,17 +246,17 @@ with tempfile.TemporaryDirectory() as directory:
     with sqlite3.connect(restored / "contenido.sqlite") as snapshot:
         assert snapshot.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert snapshot.execute("SELECT count(*) FROM leads").fetchone()[0] == 1
-        assert snapshot.execute("SELECT count(*) FROM catalog WHERE section='experiencias'").fetchone()[0] == 1
+        assert snapshot.execute("SELECT count(*) FROM catalog WHERE section='experiencias'").fetchone()[0] == len(proposals) + 1
     assert (restored / row["video"].lstrip("/")).stat().st_size == total
     assert (restored / row["photos"][0].lstrip("/")).read_bytes() == Path("public/media/escena.webp").read_bytes()
     url = f"/admin?modulo=experiencias&ficha={row['id']}"
     assert client.get(url).status_code == 200
     assert client.post(url, data=dict(csrf=csrf, revision=row["revision"], accion="eliminar")).status_code == 303
-    assert not catalog_rows("experiencias")
+    assert all(item["id"] != row["id"] for item in catalog_rows("experiencias"))
     history = client.get("/admin/historial?tipo=card")
     restore_path = re.search(r'action="(/admin/historial/\d+/restaurar)"', history.get_data(as_text=True))[1]
     assert client.post(restore_path, data={"csrf": csrf, "revision": -1}).status_code == 303
-    recovered, = catalog_rows("experiencias")
+    recovered = next(item for item in catalog_rows("experiencias") if item["id"] == row["id"])
     assert recovered["id"] == row["id"] and recovered["video"] == row["video"]
     assert recovered["revision"] > row["revision"]
     limited = app.test_client()

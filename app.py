@@ -443,8 +443,19 @@ def catalog_rows(section):
 def portfolio_cases():
     return [
         row for row in catalog_rows("experiencias")
-        if (row.get("photos") or row.get("video")) and row.get("showcase", True)
+        if row.get("experience_kind") != "propuesta"
+        and (row.get("photos") or row.get("video")) and row.get("showcase", True)
     ]
+
+
+def next_catalog_id(conn):
+    next_id, = conn.execute("""
+        SELECT COALESCE(MAX(id), 0) + 1 FROM (
+            SELECT MAX(id) AS id FROM catalog
+            UNION ALL SELECT MAX(target) FROM publication_history WHERE scope='card'
+        )
+    """).fetchone()
+    return next_id
 
 
 def linked_catalog_cards():
@@ -455,7 +466,7 @@ def linked_catalog_cards():
 page_descriptions = {
     "conceptos": "Explora las temáticas, el vestuario y los espectáculos de High Level Producciones para eventos.",
     "portafolio": "Conoce el portafolio artístico de High Level Producciones, con colecciones, performances y producción escénica.",
-    "experiencias": "Mira eventos producidos por High Level Producciones y conoce las experiencias de sus clientes.",
+    "experiencias": "Explora propuestas temáticas de High Level Producciones y conoce sus eventos realizados.",
     "contacto": "Solicita una cotización para tu evento con High Level Producciones. Cuéntanos qué tienes en mente.",
 }
 
@@ -522,6 +533,10 @@ def render_module(section, **context):
     description = (card.get("description") or "").strip() if card else ""
     photos = (card.get("photos") or []) if card else []
     records = catalog_rows(section) if section != "contacto" and not card else []
+    proposals = []
+    if section == "experiencias":
+        proposals = [row for row in records if row.get("experience_kind") == "propuesta"]
+        records = [row for row in records if row.get("experience_kind") != "propuesta"]
     categories = sorted({row["category"] for row in records}) if section == "conceptos" else []
     category = request.args.get("categoria", "")
     if category not in categories:
@@ -534,7 +549,7 @@ def render_module(section, **context):
     return render_template("module.html", section=section, sections=sections,
                            records=records, values=current()[1], event_types=event_types,
                            contact_channels=contact_channels, categories=categories, category=category,
-                           related=related, cases=cases,
+                           related=related, cases=cases, proposals=proposals,
                            page_description=(description[:160] or page_descriptions[section]),
                            canonical=public_origin + path, share_url=public_origin + path,
                            share_image=urljoin(public_origin + "/", photos[0] if photos else "/media/logo-hl-2026.png"),
@@ -810,6 +825,52 @@ def archive_card(conn, section, key, row):
                         {"position": position, "content": content})
 
 
+def seed_editorial():
+    editorial = json.loads(Path("editorial.json").read_text(encoding="utf-8"))
+    with closing(database()) as conn, conn:
+        if not conn.execute("INSERT OR IGNORE INTO imports VALUES ('editorial-and-228')").rowcount:
+            return
+        rows = conn.execute("""
+            SELECT id, revision, position, content FROM catalog
+            WHERE section='conceptos' ORDER BY position, id
+        """).fetchall()
+        concepts = {}
+        for key, revision, position, raw in rows:
+            content = json.loads(raw)
+            title = content["title"].strip().casefold()
+            concepts.setdefault(title, (key, content, (revision, position, raw)))
+        for title, details in editorial["concepts"].items():
+            match = concepts.get(title.casefold())
+            if not match:
+                continue
+            key, content, prior = match
+            updates = {field: value for field, value in details.items() if not (content.get(field) or "").strip()}
+            if updates:
+                archive_card(conn, "conceptos", key, prior)
+                content.update(updates)
+                conn.execute("UPDATE catalog SET content=?, revision=revision+1 WHERE id=?",
+                             (json.dumps(content, ensure_ascii=False), key))
+
+        position, = conn.execute("SELECT COALESCE(MAX(position), 0) FROM catalog WHERE section='experiencias'").fetchone()
+        for proposal in editorial["proposals"]:
+            links = [concepts[title.casefold()] for title in proposal["concepts"] if title.casefold() in concepts]
+            photo = next((row["photos"][0] for _, row, _ in links if row.get("photos")), "")
+            if not photo:
+                continue
+            position += 1
+            record = {
+                "title": proposal["title"], "description": proposal["description"],
+                "event_type": proposal["event_type"], "experience_kind": "propuesta",
+                "related_cards": [key for key, _, _ in links], "showcase": False,
+                "photos": [photo], "video": "", "quote": "", "client": "",
+            }
+            conn.execute("INSERT INTO catalog (id, section, position, revision, content) VALUES (?, 'experiencias', ?, 0, ?)",
+                         (next_catalog_id(conn), position, json.dumps(record, ensure_ascii=False)))
+
+
+seed_editorial()
+
+
 def content_files(values, keys):
     names = set()
     for key in keys:
@@ -1001,13 +1062,17 @@ def catalog_editor(section):
                 if section == "experiencias":
                     if "case_fields" in request.form:
                         kind = request.form.get("event_type", "")
+                        experience_kind = request.form.get("experience_kind", (record or {}).get("experience_kind", "realizado"))
+                        if experience_kind not in ("realizado", "propuesta"):
+                            raise ValueError("Selecciona un tipo de publicación válido.")
                         selected = set(request.form.getlist("related_cards", type=int))
-                        entry.update(event_type=kind, showcase=request.form.get("showcase") == "yes",
+                        entry.update(event_type=kind, experience_kind=experience_kind,
+                                     showcase=experience_kind == "realizado" and request.form.get("showcase") == "yes",
                                      related_cards=[item["id"] for item in related_options if item["id"] in selected])
                         if kind and kind not in event_types:
                             raise ValueError("Selecciona un tipo de evento válido.")
                     elif record:
-                        entry.update({field: record[field] for field in ("event_type", "showcase", "related_cards")
+                        entry.update({field: record[field] for field in ("event_type", "experience_kind", "showcase", "related_cards")
                                       if field in record})
                 entry.update(position=request.form.get("position", type=int), revision=previous,
                              photos=[url.strip() for url in request.form.get("photos","").splitlines() if url.strip()])
@@ -1052,14 +1117,8 @@ def catalog_editor(section):
                     result = conn.execute("UPDATE catalog SET content=?,position=?,revision=revision+1 WHERE id=? AND section=? AND revision=?",
                                           (raw, entry["position"], record["id"], section, previous))
                 else:
-                    next_id, = conn.execute("""
-                        SELECT COALESCE(MAX(id), 0) + 1 FROM (
-                            SELECT MAX(id) AS id FROM catalog
-                            UNION ALL SELECT MAX(target) FROM publication_history WHERE scope='card'
-                        )
-                    """).fetchone()
                     result = conn.execute("INSERT INTO catalog (id,section,position,revision,content) VALUES (?,?,?,0,?)",
-                                          (next_id, section, entry["position"], raw))
+                                          (next_catalog_id(conn), section, entry["position"], raw))
             if result.rowcount != 1:
                 abort(409, "Otra sesión modificó la ficha. Recarga el editor.")
     except Exception as error:
