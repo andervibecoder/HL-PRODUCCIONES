@@ -1,6 +1,4 @@
 const cards = document.querySelectorAll('[data-catalog-card]');
-const openedCard = document.querySelector('[data-open-card]');
-openedCard?.scrollIntoView({block: 'start'});
 
 function trackCatalog(card, event) {
   const body = new URLSearchParams({ficha: card.dataset.catalogCard, evento: event});
@@ -29,7 +27,7 @@ for (const card of cards) {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     if (!navigator.share && !navigator.clipboard?.writeText) return;
     event.preventDefault();
-    const title = card.querySelector('h2').textContent.trim();
+    const title = card.querySelector('h1, h2').textContent.trim();
     try {
       if (navigator.share) {
         await navigator.share({title, url: share.href});

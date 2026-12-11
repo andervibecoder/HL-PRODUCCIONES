@@ -45,7 +45,7 @@
     "group": "Cabecera",
     "label": "Texto · Conceptos",
     "kind": "text",
-    "default": "Conceptos"
+    "default": "Catálogo de shows y vestuarios"
   },
   "f11": {
     "group": "Cabecera",
@@ -87,13 +87,13 @@
     "group": "Portada",
     "label": "Titular",
     "kind": "text",
-    "default": "Una experiencia\nfuera de lo común."
+    "default": "Shows y vestuarios para eventos en Medellín"
   },
   "f18": {
     "group": "Portada",
     "label": "Descripción",
     "kind": "text",
-    "default": "Shows y performances temáticos para eventos empresariales, celebraciones y grandes escenarios en Medellín y municipios cercanos."
+    "default": "Performance, vestuario y producción escénica para eventos empresariales, celebraciones y grandes escenarios."
   },
   "f19": {
     "group": "Escenario",
@@ -207,7 +207,7 @@
     "group": "Experiencias",
     "label": "Título de sección",
     "kind": "text",
-    "default": "Experiencias"
+    "default": "Servicios para eventos"
   },
   "f38": {
     "group": "Experiencias",
@@ -303,7 +303,7 @@
     "group": "Identidad",
     "label": "Descripción para buscadores",
     "kind": "text",
-    "default": "Shows y performances temáticos para eventos empresariales, celebraciones y festivales en Medellín y municipios cercanos. Cotiza con High Level Producciones."
+    "default": "Shows temáticos, vestuarios y producción escénica en Medellín. Consulta el portafolio de High Level Producciones y solicita una cotización."
   },
   "f54": {
     "group": "Cabecera",
@@ -315,6 +315,12 @@
     "group": "Contacto",
     "label": "Descripción de contacto",
     "kind": "text",
-    "default": "Cuéntanos la fecha, la ciudad y lo que imaginas para tu evento."
+    "default": "Comparte los datos básicos de tu evento y elige cómo prefieres que te contactemos."
+  },
+  "f56": {
+    "group": "Portada",
+    "label": "Cobertura",
+    "kind": "text",
+    "default": "Medellín y municipios cercanos"
   }
 }

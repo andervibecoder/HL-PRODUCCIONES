@@ -7,23 +7,44 @@ import zipfile
 import tempfile
 from pathlib import Path
 from io import BytesIO
+from urllib.parse import urlencode
+from unittest.mock import patch
 
 with tempfile.TemporaryDirectory() as directory:
     os.environ["HL_DATA_DIR"] = directory
     os.environ["HL_ADMIN_PASSWORD"] = secrets.token_hex(24)
     os.environ.pop("RAILWAY_ENVIRONMENT_ID", None)
+    with sqlite3.connect(Path(directory) / "contenido.sqlite") as legacy:
+        legacy.execute("""
+            CREATE TABLE lead_followup (
+                lead_id INTEGER PRIMARY KEY, status TEXT NOT NULL
+                    CHECK (status IN ('nueva', 'contactada', 'cerrada')),
+                note TEXT NOT NULL DEFAULT '', contacted_on TEXT NOT NULL DEFAULT '',
+                revision INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        legacy.execute("INSERT INTO lead_followup VALUES (999, 'cerrada', 'Seguimiento histórico', '2026-01-01', 3)")
     from app import app, catalog_rows
+    from lead_mail import send_notice
+    with sqlite3.connect(Path(directory) / "contenido.sqlite") as migrated:
+        assert migrated.execute("""
+            SELECT status, note, contacted_on, revision, next_on FROM lead_followup WHERE lead_id=999
+        """).fetchone() == ("cerrada", "Seguimiento histórico", "2026-01-01", 3, "")
+
 
     client = app.test_client()
-    for route in ("/", "/conceptos", "/portafolio", "/experiencias", "/contacto", "/admin"):
+    for route in ("/", "/conceptos", "/portafolio", "/experiencias", "/contacto", "/eventos-empresariales", "/admin"):
         page = client.get(route)
         assert b'class="brand-link" href="/"' in page.data, route
         assert b'>Inicio</a>' not in page.data, route
         assert page.status_code == 200, route
         assert b'class="site-header"' in page.data and b'class="site-footer"' in page.data, route
-    assert b"/contacto#solicitud" in client.get("/").data
+    home = client.get("/").data
+    assert all(link in home for link in (b"/contacto#solicitud", b"/portafolio", b"/conceptos", b"/eventos-empresariales"))
+    assert b"/contacto?tipo=empresarial#solicitud" in client.get("/eventos-empresariales").data
+    assert b'<option value="empresarial" selected>' in client.get("/contacto?tipo=empresarial").data
     sitemap = client.get("/sitemap.xml")
-    assert sitemap.status_code == 200 and sitemap.data.count(b"<loc>") == 5
+    assert sitemap.status_code == 200 and sitemap.data.count(b"<loc>") == 6
     assert b"Sitemap:" in client.get("/robots.txt").data
     visitor = app.test_client()
     assert visitor.get("/admin/solicitudes/respaldo").status_code == 401
@@ -31,9 +52,13 @@ with tempfile.TemporaryDirectory() as directory:
     assert visitor.get("/admin/solicitudes").status_code == 302
     origin_card = catalog_rows("conceptos")[1]
     card_id = origin_card["id"]
-    share = visitor.get(f"/conceptos?ficha={card_id}")
+    campaign = urlencode({"utm_source": "instagram", "utm_medium": "paid_social",
+                          "utm_campaign": "Eventos de empresa", "utm_content": "Anuncio nocturno"})
+    share = visitor.get(f"/conceptos?ficha={card_id}&{campaign}")
     assert share.status_code == 200
-    assert f'data-selected-card="ficha-{card_id}"' in share.get_data(as_text=True)
+    assert f'data-catalog-card="{card_id}"' in share.get_data(as_text=True)
+    assert "Qué incluye" in share.get_data(as_text=True)
+    assert f"/contacto?ficha={card_id}#solicitud" in share.get_data(as_text=True)
     assert f'/conceptos?ficha={card_id}' in share.get_data(as_text=True)
     assert b'property="og:image"' in share.data
     assert visitor.get(f"/portafolio?ficha={card_id}").status_code == 404
@@ -50,10 +75,12 @@ with tempfile.TemporaryDirectory() as directory:
     with visitor.session_transaction() as public_session:
         public_csrf = public_session["csrf"]
     lead = dict(submission=submission, name="Consulta de prueba", email="contacto@example.com",
-                message="Un evento en Bogotá", permission="yes", ficha=str(card_id))
+                channel="email", event_type="empresarial", city="Medellín", permission="yes", ficha=str(card_id))
     assert visitor.post("/contacto/solicitud", data=lead).status_code == 403
     lead["csrf"] = public_csrf
     assert visitor.post("/contacto/solicitud", data=dict(lead, email="inválido")).status_code == 400
+    assert visitor.post("/contacto/solicitud", data=dict(lead, channel="whatsapp")).status_code == 400
+    assert visitor.post("/contacto/solicitud", data=dict(lead, event_type="")).status_code == 400
     mail_variables = {
         "HL_RESEND_API_KEY": "test-key", "HL_LEAD_MAIL_FROM": "sender@example.com",
         "HL_LEAD_MAIL_TO": "recipient@example.com",
@@ -62,7 +89,16 @@ with tempfile.TemporaryDirectory() as directory:
     confirmation = visitor.post("/contacto/solicitud", data=lead, follow_redirects=True)
     assert "Recibimos tu solicitud" in confirmation.get_data(as_text=True)
     assert visitor.post("/contacto/solicitud", data=lead).status_code == 303
+    with patch("lead_mail.urlopen") as send:
+        send_notice(("test-key", "sender@example.com", "recipient@example.com"), submission,
+                    "https://example.com/admin/solicitudes")
+        outbound = send.call_args.args[0]
+        assert b"/admin/solicitudes" in outbound.data and b"contacto@example.com" not in outbound.data
     with sqlite3.connect(Path(directory) / "contenido.sqlite") as queued:
+        assert queued.execute("""
+            SELECT channel, city, event_type, message, utm_source, utm_medium, utm_campaign, utm_content FROM leads
+        """).fetchone() == ("email", "Medellín", "empresarial", "", "instagram", "paid_social",
+                            "Eventos de empresa", "Anuncio nocturno")
         assert queued.execute("SELECT submission FROM lead_mail").fetchall() == [(submission,)]
         assert queued.execute("SELECT card_id FROM lead_source").fetchall() == [(card_id,)]
         assert queued.execute("SELECT views, clicks, submissions FROM card_metrics").fetchall() == [(1, 1, 1)]
@@ -95,19 +131,29 @@ with tempfile.TemporaryDirectory() as directory:
     assert f'/conceptos?ficha={card_id}' in inbox.get_data(as_text=True)
     assert client.get("/admin/metricas").status_code == 200
     assert b"contacto@example.com" not in client.get("/admin/metricas").data
+    assert b"Anuncio nocturno" in client.get("/admin/metricas").data
     with client.session_transaction() as admin:
         lead_csrf = admin["csrf"]
     assert client.post("/admin/solicitudes/1/estado", data={"status": "contactada"}).status_code == 403
     assert client.post("/admin/solicitudes/1/estado", data={"csrf": lead_csrf, "status": "contactada", "revision": 0,
-                     "note": "Confirmó por teléfono", "contacted_on": "2026-12-01"}).status_code == 303
+                     "note": "Confirmó por teléfono", "contacted_on": "2026-12-01", "next_on": "2026-12-02"}).status_code == 303
     assert client.post("/admin/solicitudes/1/estado",
                        data={"csrf": lead_csrf, "status": "cerrada", "revision": 0}).status_code == 409
     assert "Confirmó por teléfono" in client.get("/admin/solicitudes?orden=antiguas").get_data(as_text=True)
     assert b"Consulta de prueba" in client.get("/admin/solicitudes?estado=contactada").data
     assert b"Consulta de prueba" not in client.get("/admin/solicitudes?estado=nueva").data
+    assert b"Consulta de prueba" in client.get("/admin/solicitudes?seguimiento=pendiente").data
+    for revision, status in ((1, "cotizada"), (2, "ganada")):
+        assert client.post("/admin/solicitudes/1/estado", data={"csrf": lead_csrf, "status": status,
+                                                              "revision": revision}).status_code == 303
+    assert b"Consulta de prueba" not in client.get("/admin/solicitudes?seguimiento=pendiente").data
+    assert b"<td>1</td><td>1</td><td>1</td>" in client.get("/admin/metricas").data
     assert b"srcset=" in client.get("/conceptos").data
     for path in ("/conceptos", "/portafolio"):
-        assert b'<nav class="portfolio-arrows"' in client.get(path).data
+        assert b'class="preview-grid"' in client.get(path).data
+    category = origin_card["category"]
+    filtered = client.get("/conceptos?" + urlencode({"categoria": category})).get_data(as_text=True)
+    assert filtered.count('class="preview-card"') == sum(row["category"] == category for row in catalog_rows("conceptos"))
     for route in ("/", "/conceptos", "/portafolio", "/experiencias", "/contacto"):
         page = client.get(route)
         assert b"data-live-edit" in page.data and b"<dialog" in page.data, route
@@ -142,12 +188,17 @@ with tempfile.TemporaryDirectory() as directory:
         assert result.json["offset"] == offset + len(block)
         if offset == 0:
             assert client.post(chunk_url+"0", data=block, headers={"X-CSRF-Token":csrf}).json["offset"] == len(block)
-    response = client.post(url, data=dict(csrf=csrf, carga=token, position="1", title="Evento de prueba", photo_alt="Artista durante el evento", quote="Testimonio de prueba", client="Cliente de prueba", photos_file=(BytesIO(Path("public/media/escena.webp").read_bytes()),"evento.webp")))
+    response = client.post(url, data=dict(csrf=csrf, carga=token, position="1", title="Evento de prueba", case_fields="1", event_type="empresarial", showcase="yes", related_cards=str(card_id), photo_alt="Artista durante el evento", quote="Testimonio de prueba", client="Cliente de prueba", photos_file=(BytesIO(Path("public/media/escena.webp").read_bytes()),"evento.webp")))
     assert response.status_code == 303
     experiences = client.get("/experiencias").get_data(as_text=True)
     assert "Testimonio de prueba" in experiences and 'class="experience-cards"' in experiences
     row = catalog_rows("experiencias")[0]
     assert 'alt="Artista durante el evento"' in experiences
+    assert "Evento de prueba" in client.get("/portafolio").get_data(as_text=True)
+    assert "Evento de prueba" in client.get("/eventos-empresariales").get_data(as_text=True)
+    case_detail = client.get(f"/experiencias?ficha={row['id']}").get_data(as_text=True)
+    assert "Servicios y conceptos relacionados" in case_detail
+    assert f"/conceptos?ficha={card_id}" in case_detail
     video = client.get(row["video"], headers={"Range":"bytes=0-11"})
     assert video.status_code == 206 and video.data == block[:12]
     assert video.headers["Content-Range"].endswith("/" + str(total))
@@ -184,4 +235,9 @@ with tempfile.TemporaryDirectory() as directory:
     for _ in range(8):
         assert visitor.post("/contacto/solicitud", data=lead, environ_overrides={"REMOTE_ADDR": "192.0.2.2"}).status_code == 303
     assert visitor.post("/contacto/solicitud", data=lead, environ_overrides={"REMOTE_ADDR": "192.0.2.2"}).status_code == 429
-    print("Verificados el catálogo, la atribución, las métricas, el seguimiento, el respaldo y la restauración de publicaciones.")
+    whatsapp = dict(lead, submission=secrets.token_hex(16), phone="+57 300 123 4567",
+                    channel="whatsapp", email="", ficha="")
+    assert visitor.post("/contacto/solicitud", data=whatsapp,
+                        environ_overrides={"REMOTE_ADDR": "192.0.2.3"}).status_code == 303
+    assert b"https://wa.me/573001234567" in client.get("/admin/solicitudes").data
+    print("Verificados portada, catálogo, fichas, casos, campañas, cotizaciones, avisos, migración y respaldo.")

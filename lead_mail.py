@@ -63,6 +63,7 @@ def delivery_loop(database, volume, inbox, logger):
                         break
                     with closing(database()) as conn, conn:
                         conn.execute("DELETE FROM lead_mail WHERE submission = ?", (submission,))
+                    logger.info("Resend aceptó un aviso de cotización.")
             except Exception:
                 logger.exception("No se pudo procesar la cola de avisos.")
             finally:

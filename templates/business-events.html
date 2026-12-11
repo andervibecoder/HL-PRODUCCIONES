@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shows para eventos empresariales en Medellín | High Level Producciones</title>
+<meta name="description" content="Shows temáticos, vestuario y producción escénica para eventos empresariales en Medellín y municipios cercanos.">
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Shows para eventos empresariales | High Level Producciones">
+<meta property="og:description" content="Explora conceptos y solicita una cotización para tu evento.">
+<meta property="og:url" content="{{ canonical }}">
+<meta property="og:image" content="{{ canonical.rsplit('/', 1)[0] }}/media/escena.webp">
+<link rel="stylesheet" href="/estilos.css">
+<link rel="stylesheet" href="/modulos.css">
+<link rel="stylesheet" href="/site-shell.css">
+<link rel="icon" type="image/png" href="/media/logo-hl-2026.png">
+</head>
+<body>
+{% include 'site-header.html' %}
+<main class="module business-page">
+  <section class="business-hero">
+    <div>
+      <h1>Shows para eventos empresariales en Medellín</h1>
+      <p class="lead">Shows temáticos, vestuario y producción escénica para activaciones de marca, lanzamientos y celebraciones de empresa.</p>
+      <div class="intro-actions">
+        <a class="boton" href="{{ url_for('module_page', section='contacto', tipo='empresarial', _anchor='solicitud') }}">Cotizar evento empresarial</a>
+        <a href="{{ url_for('module_page', section='portafolio') }}">Ver portafolio</a>
+      </div>
+    </div>
+    {% if values.f21 != 'video' %}
+    <img src="{{ values.f19 }}" alt="{{ values.f20 }}" width="800" height="600" fetchpriority="high">
+    {% else %}
+    <video controls playsinline preload="metadata" aria-label="{{ values.f20 }}" src="{{ values.f19 }}"></video>
+    {% endif %}
+  </section>
+  <section class="collection-section" aria-labelledby="company-services">
+    <h2 id="company-services">Servicios para tu evento</h2>
+    <dl class="experience-summary">
+      {% for title, detail in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}
+      {% if values[title] or values[detail] %}<div><dt>{{ values[title] }}</dt><dd>{{ values[detail] }}</dd></div>{% endif %}
+      {% endfor %}
+    </dl>
+  </section>
+  {% if concepts %}
+  <section class="collection-section" aria-labelledby="company-concepts">
+    <h2 id="company-concepts">Conceptos para explorar</h2>
+    <ul class="preview-grid">
+      {% for record in concepts %}{% set preview_section = 'conceptos' %}{% include 'catalog-preview.html' %}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if cases %}
+  <section class="collection-section" aria-labelledby="company-cases">
+    <h2 id="company-cases">Eventos empresariales realizados</h2>
+    <ul class="preview-grid">
+      {% for record in cases %}{% set preview_section = 'experiencias' %}{% include 'catalog-preview.html' %}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</main>
+{% include 'site-footer.html' %}
+</body>
+</html>

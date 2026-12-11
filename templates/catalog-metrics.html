@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block body %}
-<h1>Métricas del catálogo</h1>
+<h1>Métricas de captación</h1>
 <form method="get">
   <label>Período
     <select name="dias">
@@ -11,6 +11,7 @@
   </label>
   <button>Actualizar</button>
 </form>
+<h2>Actividad por ficha</h2>
 <p>Las vistas se cuentan cuando la ficha aparece en pantalla. Las solicitudes incluyen las que llegaron desde una ficha del catálogo.</p>
 {% if stats %}
 <div class="admin-table-wrap" tabindex="0" role="region" aria-label="Actividad por ficha">
@@ -29,4 +30,22 @@
   </table>
 </div>
 {% else %}<p>Aún no hay actividad registrada en este período.</p>{% endif %}
+<h2>Solicitudes por campaña</h2>
+<p>Resultados actuales de las solicitudes recibidas en el período seleccionado.</p>
+{% if campaigns %}
+<div class="admin-table-wrap" tabindex="0" role="region" aria-label="Resultados por campaña">
+  <table class="admin-table">
+    <thead><tr><th scope="col">Origen</th><th scope="col">Medio</th><th scope="col">Campaña</th><th scope="col">Anuncio</th><th scope="col">Término</th><th scope="col">Solicitudes</th><th scope="col">Cotizaciones enviadas</th><th scope="col">Eventos confirmados</th></tr></thead>
+    <tbody>
+    {% for row in campaigns %}
+      <tr>
+        <th scope="row">{{ row.utm_source or 'Sin origen identificado' }}</th>
+        <td>{{ row.utm_medium or '—' }}</td><td>{{ row.utm_campaign or '—' }}</td><td>{{ row.utm_content or '—' }}</td><td>{{ row.utm_term or '—' }}</td>
+        <td>{{ row.submissions }}</td><td>{{ row.quotes }}</td><td>{{ row.confirmed }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}<p>Aún no hay solicitudes en este período.</p>{% endif %}
 {% endblock %}

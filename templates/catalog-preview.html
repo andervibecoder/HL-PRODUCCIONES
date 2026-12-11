@@ -1,0 +1,18 @@
+<li class="preview-card" id="ficha-{{ record.id }}">
+  <a href="{{ url_for('module_page', section=preview_section, ficha=record.id) }}">
+    {% if record.photos %}
+    {% set photo = record.photos[0] %}
+    {% set variants = photo_srcset(photo) %}
+    {% set descriptions = record.get('photo_alt') or [] %}
+    <img src="{{ photo }}" {% if variants %}srcset="{{ variants }}" sizes="(max-width: 560px) 48vw, (max-width: 850px) 30vw, 24vw"{% endif %} width="480" height="360" loading="lazy" alt="{{ descriptions[0] if descriptions else '' }}">
+    {% elif record.video %}
+    <video src="{{ record.video }}" muted playsinline preload="metadata" aria-hidden="true"></video>
+    {% endif %}
+    <div class="preview-copy">
+      <h3>{{ record.title }}</h3>
+      {% if record.get('category') %}<p>{{ record.category }}</p>{% endif %}
+      {% if record.get('event_type') and event_types is defined %}<p>{{ event_types.get(record.event_type, '') }}</p>{% endif %}
+      {% if preview_section == 'experiencias' and record.description %}<p>{{ record.description|truncate(145) }}</p>{% endif %}
+    </div>
+  </a>
+</li>

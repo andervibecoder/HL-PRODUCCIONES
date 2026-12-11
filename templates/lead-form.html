@@ -1,11 +1,11 @@
 <section class="lead-form" id="solicitud" aria-labelledby="lead-title">
   <h2 id="lead-title">Solicita una cotización</h2>
   {% if lead_sent %}
-    <p role="status">Recibimos tu solicitud. Te contactaremos para hablar de tu evento.</p>
+    <p role="status">Recibimos tu solicitud. Te contactaremos por el canal que elegiste.</p>
   {% else %}
     {% set entry = lead|default({}) %}
     {% if lead_error %}<p role="alert">{{ lead_error }}</p>{% endif %}
-    <form action="{{ url_for('submit_lead', _anchor='solicitud') }}" method="post">
+    <form action="{{ url_for('submit_lead', _anchor='solicitud') }}" method="post" data-lead-form>
       {% if source_card %}
       <input type="hidden" name="ficha" value="{{ source_card.id }}">
       <p class="lead-origin">Tu solicitud es sobre <strong>{{ source_card.title }}</strong>.</p>
@@ -15,17 +15,37 @@
       <div hidden aria-hidden="true"><label>Sitio web <input name="company_website" tabindex="-1" autocomplete="off"></label></div>
       <div class="lead-fields">
         <label>Nombre <input name="name" autocomplete="name" maxlength="120" value="{{ entry.get('name', '') }}" required></label>
-        <label>Correo electrónico <input name="email" type="email" autocomplete="email" maxlength="254" value="{{ entry.get('email', '') }}" required></label>
-        <label>Teléfono (opcional) <input name="phone" type="tel" autocomplete="tel" maxlength="40" value="{{ entry.get('phone', '') }}"></label>
-        <label>Ciudad (opcional) <input name="city" autocomplete="address-level2" maxlength="120" value="{{ entry.get('city', '') }}"></label>
-        <label>Fecha del evento (opcional) <input name="event_date" type="date" value="{{ entry.get('event_date', '') }}"></label>
+        <label>¿Cómo prefieres que te contactemos?
+          <select name="channel" required>
+            {% for key, label in contact_channels.items() %}<option value="{{ key }}"{% if entry.get('channel', 'whatsapp') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </label>
+        <label data-channel="whatsapp">Número de WhatsApp
+          <input name="phone" type="tel" autocomplete="tel" maxlength="40" placeholder="+57 300 123 4567" value="{{ entry.get('phone', '') }}">
+        </label>
+        <label data-channel="email">Correo electrónico
+          <input name="email" type="email" autocomplete="email" maxlength="254" value="{{ entry.get('email', '') }}">
+        </label>
+        <label>Ciudad o municipio <input name="city" autocomplete="address-level2" maxlength="120" value="{{ entry.get('city', '') }}" required></label>
+        <label>Tipo de evento
+          <select name="event_type" required>
+            <option value="">Selecciona una opción</option>
+            {% for key, label in event_types.items() %}<option value="{{ key }}"{% if entry.get('event_type') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Fecha estimada (opcional)
+          <input name="event_date" type="date" value="{{ entry.get('event_date', '') }}" aria-describedby="lead-date-help">
+          <small id="lead-date-help">Déjala en blanco si está por definir.</small>
+        </label>
       </div>
-      <label>Cuéntanos sobre tu evento <textarea name="message" rows="5" maxlength="2000" required>{{ entry.get('message', '') }}</textarea></label>
+      <label>Detalles del evento (opcional)
+        <textarea name="message" rows="3" maxlength="2000" placeholder="Lugar, número de asistentes o lo que tienes en mente">{{ entry.get('message', '') }}</textarea>
+      </label>
       <label class="lead-permission">
         <input name="permission" value="yes" type="checkbox" required{% if lead_permission %} checked{% endif %}>
         Autorizo a High Level Producciones a contactarme sobre esta solicitud.
       </label>
-      <button type="submit">Enviar solicitud</button>
+      <button class="boton" type="submit">Enviar solicitud</button>
     </form>
   {% endif %}
 </section>

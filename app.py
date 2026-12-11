@@ -11,7 +11,7 @@ import os
 import secrets
 import sqlite3
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 from uuid import uuid4
@@ -46,7 +46,42 @@ media_formats = {"f2": "f4", "f19": "f21", "f24": "f26", "f27": "f29"}
 def database():
     return sqlite3.connect(data / "contenido.sqlite", timeout=15)
 
+lead_statuses = {
+    "nueva": "Nueva",
+    "contactada": "Contactada",
+    "cotizada": "Cotización enviada",
+    "ganada": "Evento confirmado",
+    "no_concretada": "No concretada",
+    "cerrada": "Cerrada (histórica)",
+}
+event_types = {
+    "empresarial": "Evento empresarial",
+    "social": "Celebración social",
+    "escenico": "Evento artístico o escénico",
+    "otro": "Otro evento",
+}
+contact_channels = {"whatsapp": "WhatsApp", "email": "Correo electrónico"}
+campaign_fields = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term")
+
+
+def create_lead_followup(conn, table):
+    # Table names come from the two literals in the migration below.
+    conn.execute(f"""
+        CREATE TABLE IF NOT EXISTS {table} (
+            lead_id INTEGER PRIMARY KEY,
+            status TEXT NOT NULL CHECK (status IN
+                ('nueva', 'contactada', 'cotizada', 'ganada', 'no_concretada', 'cerrada')),
+            note TEXT NOT NULL DEFAULT '',
+            contacted_on TEXT NOT NULL DEFAULT '',
+            revision INTEGER NOT NULL DEFAULT 0,
+            next_on TEXT NOT NULL DEFAULT '',
+            quoted_at TEXT NOT NULL DEFAULT ''
+        )
+    """)
+
+
 with closing(database()) as conn, conn:
+    conn.execute("BEGIN IMMEDIATE")
     conn.execute("CREATE TABLE IF NOT EXISTS page (id INTEGER PRIMARY KEY, revision INTEGER, content TEXT)")
     conn.execute("INSERT OR IGNORE INTO page VALUES (1, 0, '{}')")
     conn.execute("""
@@ -56,20 +91,22 @@ with closing(database()) as conn, conn:
         )
     """)
     conn.execute("CREATE INDEX IF NOT EXISTS request_limits_expires ON request_limits(expires)")
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS lead_followup (
-            lead_id INTEGER PRIMARY KEY, status TEXT NOT NULL
-                CHECK (status IN ('nueva', 'contactada', 'cerrada'))
-        )
-    """)
-    followup_columns = {column[1] for column in conn.execute("PRAGMA table_info(lead_followup)")}
-    for column, declaration in (
-        ("note", "TEXT NOT NULL DEFAULT ''"),
-        ("contacted_on", "TEXT NOT NULL DEFAULT ''"),
-        ("revision", "INTEGER NOT NULL DEFAULT 0"),
-    ):
-        if column not in followup_columns:
-            conn.execute(f"ALTER TABLE lead_followup ADD COLUMN {column} {declaration}")
+    create_lead_followup(conn, "lead_followup")
+    legacy_followup = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE name = 'lead_followup'"
+    ).fetchone()[0]
+    if "'cotizada'" not in legacy_followup:
+        columns = {column[1] for column in conn.execute("PRAGMA table_info(lead_followup)")}
+        note = "note" if "note" in columns else "''"
+        contacted = "contacted_on" if "contacted_on" in columns else "''"
+        revision = "revision" if "revision" in columns else "0"
+        create_lead_followup(conn, "lead_followup_v2")
+        conn.execute(f"""
+            INSERT INTO lead_followup_v2 (lead_id, status, note, contacted_on, revision)
+            SELECT lead_id, status, {note}, {contacted}, {revision} FROM lead_followup
+        """)
+        conn.execute("DROP TABLE lead_followup")
+        conn.execute("ALTER TABLE lead_followup_v2 RENAME TO lead_followup")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS lead_source (
             lead_id INTEGER PRIMARY KEY, card_id INTEGER NOT NULL,
@@ -109,6 +146,11 @@ with closing(database()) as conn, conn:
             message TEXT NOT NULL
         )
     """)
+    lead_columns = {column[1] for column in conn.execute("PRAGMA table_info(leads)")}
+    for column in ("channel", "event_type", *campaign_fields):
+        if column not in lead_columns:
+            conn.execute(f"ALTER TABLE leads ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+
 
 def current():
     with closing(database()) as conn:
@@ -116,9 +158,18 @@ def current():
     content = json.loads(raw)
     if content.get("f2") == "/media/marca.webp":
         content.pop("f2")
-    previous_defaults = {"f18":"Performance, vestuario y producción\npara eventos memorables.","f15":"https://wa.me/573024646764?text=Hola%2C%20quiero%20cotizar%20un%20evento.","f53":"High Level Producciones. Performance, vestuario y producción escénica para eventos. Explora nuestros conceptos y cotiza tu evento."}
+    previous_defaults = {
+        "f10": ("Conceptos",),
+        "f37": ("Experiencias",),
+        "f55": ("Cuéntanos la fecha, la ciudad y lo que imaginas para tu evento.",),
+        "f17": ("Una experiencia\nfuera de lo común.",),
+        "f18": ("Performance, vestuario y producción\npara eventos memorables.",
+                "Shows y performances temáticos para eventos empresariales, celebraciones y grandes escenarios en Medellín y municipios cercanos."),
+        "f15": ("https://wa.me/573024646764?text=Hola%2C%20quiero%20cotizar%20un%20evento.",),
+        "f53": ("High Level Producciones. Performance, vestuario y producción escénica para eventos. Explora nuestros conceptos y cotiza tu evento.",),
+    }
     for key, old in previous_defaults.items():
-        if content.get(key) == old:
+        if content.get(key) in old:
             content.pop(key)
     for key, old in legacy_links.items():
         if content.get(key) == old:
@@ -136,6 +187,21 @@ for variant in Path("public/media").glob("*/*.variant-*.webp"):
 
 app.jinja_env.globals["photo_srcset"] = lambda url: ", ".join(variant_sources.get(url, ()))
 
+def campaign_tags(values):
+    return {
+        field: "".join(char for char in values.get(field, "")[:120] if char.isprintable()).strip()
+        for field in campaign_fields
+    }
+
+
+@app.before_request
+def remember_campaign():
+    if request.method == "GET" and request.endpoint in ("home", "module_page", "business_events"):
+        tags = campaign_tags(request.args)
+        if any(tags.values()):
+            session["campaign"] = tags
+
+
 @app.after_request
 def headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -143,13 +209,15 @@ def headers(response):
     response.headers["X-Frame-Options"] = "SAMEORIGIN" if embedded else "DENY"
     if embedded:
         response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
-    if request.path.startswith("/admin") or request.endpoint in ("home", "module_page", "submit_lead", "catalog_activity"):
+    if request.path.startswith("/admin") or request.endpoint in ("home", "module_page", "business_events", "submit_lead", "catalog_activity"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
 @app.get("/")
 def home():
-    return render_template("home.html", values=current()[1], canonical=public_origin + url_for("home"))
+    return render_template("home.html", values=current()[1],
+                           featured={row["title"].casefold(): row for row in catalog_rows("conceptos")},
+                           canonical=public_origin + url_for("home"))
 
 @app.get("/archivos/<name>")
 def uploaded(name):
@@ -369,6 +437,18 @@ def catalog_rows(section):
             record["category"] = record.get("category") or concept_categories.get(record.get("title"), "Otros")
     return records
 
+def portfolio_cases():
+    return [
+        row for row in catalog_rows("experiencias")
+        if (row.get("photos") or row.get("video")) and row.get("showcase", True)
+    ]
+
+
+def linked_catalog_cards():
+    return [dict(row, section=section) for section in ("conceptos", "portafolio")
+            for row in catalog_rows(section)]
+
+
 page_descriptions = {
     "conceptos": "Explora las temáticas, el vestuario y los espectáculos de High Level Producciones para eventos.",
     "portafolio": "Conoce el portafolio artístico de High Level Producciones, con colecciones, performances y producción escénica.",
@@ -380,7 +460,8 @@ page_descriptions = {
 @app.get("/sitemap.xml")
 def sitemap():
     entries = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
-    paths = [url_for("home"), *(url_for("module_page", section=section) for section in page_descriptions)]
+    paths = [url_for("home"), url_for("business_events"),
+             *(url_for("module_page", section=section) for section in page_descriptions)]
     for path in paths:
         SubElement(SubElement(entries, "url"), "loc").text = public_origin + path
     return Response(tostring(entries, encoding="utf-8", xml_declaration=True), mimetype="application/xml")
@@ -434,15 +515,25 @@ def catalog_activity():
 
 def render_module(section, **context):
     card = context.get("selected_card")
-    path = url_for("module_page", section=section)
-    share_path = url_for("module_page", section=section, ficha=card["id"]) if card else path
+    path = url_for("module_page", section=section, ficha=card["id"] if card else None)
     description = (card.get("description") or "").strip() if card else ""
     photos = (card.get("photos") or []) if card else []
+    records = catalog_rows(section) if section != "contacto" and not card else []
+    categories = sorted({row["category"] for row in records}) if section == "conceptos" else []
+    category = request.args.get("categoria", "")
+    if category not in categories:
+        category = ""
+    if category:
+        records = [row for row in records if row["category"] == category]
+    related_ids = card.get("related_cards", []) if card else []
+    related = [item for item in linked_catalog_cards() if item["id"] in related_ids] if related_ids else []
+    cases = portfolio_cases() if section == "portafolio" and not card else []
     return render_template("module.html", section=section, sections=sections,
-                           records=catalog_rows(section), values=current()[1],
+                           records=records, values=current()[1], event_types=event_types,
+                           contact_channels=contact_channels, categories=categories, category=category,
+                           related=related, cases=cases,
                            page_description=(description[:160] or page_descriptions[section]),
-                           canonical=public_origin + path,
-                           share_url=public_origin + share_path,
+                           canonical=public_origin + path, share_url=public_origin + path,
                            share_image=urljoin(public_origin + "/", photos[0] if photos else "/media/logo-hl-2026.png"),
                            **context)
 
@@ -455,11 +546,42 @@ def module_page(section):
         with closing(database()) as conn:
             card = card_reference(conn, reference)
     if section == "contacto":
+        kind = request.args.get("tipo")
         return render_module(section, lead_token=uuid4().hex, source_card=card,
+                             lead={"event_type": kind} if kind in event_types else {},
                              lead_sent=session.pop("lead_sent", False))
     if reference and (card is None or card["section"] != section):
         abort(404)
+    if card and section == "conceptos":
+        card["category"] = card.get("category") or concept_categories.get(card["title"], "Otros")
     return render_module(section, selected_card=card)
+
+
+@app.get("/eventos-empresariales")
+def business_events():
+    by_title = {row["title"].casefold(): row for row in catalog_rows("conceptos")}
+    concepts = [by_title[title] for title in ("golden luxe", "white sensation", "luxury velvet") if title in by_title]
+    cases = [row for row in portfolio_cases() if row.get("event_type") == "empresarial"]
+    return render_template("business-events.html", values=current()[1], concepts=concepts,
+                           cases=cases, event_types=event_types,
+                           canonical=public_origin + url_for("business_events"))
+
+
+def whatsapp_contact(value):
+    digits = re.sub(r"\D", "", value)
+    if re.fullmatch(r"3[0-9]{9}", digits):
+        digits = "57" + digits
+    return f"https://wa.me/{digits}" if len(digits) >= 10 else None
+
+
+app.jinja_env.globals["whatsapp_contact"] = whatsapp_contact
+
+
+def valid_date(value):
+    try:
+        return date.fromisoformat(value).isoformat() == value
+    except ValueError:
+        return False
 
 
 @app.post("/contacto/solicitud")
@@ -467,44 +589,51 @@ def submit_lead():
     request.max_content_length = 32 * 1024
     verify_csrf()
     limits = {"name": 120, "email": 254, "phone": 40, "city": 120,
-              "event_date": 10, "message": 2000}
+              "event_date": 10, "message": 2000, "channel": 12, "event_type": 16}
     lead = {key: request.form.get(key, "").strip() for key in limits}
     token = request.form.get("submission", "")
-    source_id = request.form.get("ficha")
     with closing(database()) as conn:
-        source_card = card_reference(conn, source_id)
+        source_card = card_reference(conn, request.form.get("ficha"))
     error = None
     if not re.fullmatch(r"[a-f0-9]{32}", token):
         abort(400)
     if any(len(lead[key]) > limit for key, limit in limits.items()):
         error = "Uno de los campos supera la longitud permitida."
-    elif not lead["name"] or not lead["message"]:
-        error = "Escribe tu nombre y cuéntanos sobre el evento."
-    elif not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", lead["email"]):
+    elif not lead["name"] or not lead["city"] or lead["event_type"] not in event_types:
+        error = "Completa tu nombre, la ciudad y el tipo de evento."
+    elif lead["channel"] not in contact_channels:
+        error = "Selecciona cómo quieres que te contactemos."
+    elif lead["channel"] == "email" and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", lead["email"]):
         error = "Escribe un correo electrónico válido."
+    elif lead["channel"] == "whatsapp" and not re.fullmatch(
+        r"[0-9]{7,15}", re.sub(r"[ +().-]", "", lead["phone"])
+    ):
+        error = "Escribe un número de WhatsApp válido."
     elif request.form.get("permission") != "yes":
         error = "Autoriza el contacto para poder responder a tu solicitud."
-    if not error and lead["event_date"]:
-        try:
-            event_date = date.fromisoformat(lead["event_date"])
-            if event_date.isoformat() != lead["event_date"]:
-                raise ValueError
-        except ValueError:
-            error = "Selecciona una fecha de evento válida."
+    elif lead["event_date"] and not valid_date(lead["event_date"]):
+        error = "Selecciona una fecha de evento válida."
+    permitted = request.form.get("permission") == "yes"
     if error:
-        return render_module("contacto", lead=lead, lead_token=token, lead_error=error, source_card=source_card,
-                             lead_permission=request.form.get("permission") == "yes"), 400
+        return render_module("contacto", lead=lead, lead_token=token, lead_error=error,
+                             source_card=source_card, lead_permission=permitted), 400
     wait = reserve_request("lead", 8, 10 * 60)
     if wait:
-        return render_module("contacto", lead=lead, lead_token=token, lead_permission=True, source_card=source_card,
+        return render_module("contacto", lead=lead, lead_token=token, lead_permission=permitted,
+                             source_card=source_card,
                              lead_error="Se alcanzó el límite de envíos. Intenta de nuevo en unos minutos."), 429, {"Retry-After": str(wait)}
     if not request.form.get("company_website"):
+        unused_channel = "phone" if lead["channel"] == "email" else "email"
+        lead[unused_channel] = ""
+        tags = campaign_tags(session.get("campaign", {}))
         with closing(database()) as conn, conn:
             inserted = conn.execute("""
-                INSERT INTO leads (submission, name, email, phone, city, event_date, message)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO leads (submission, name, email, phone, city, event_date, message,
+                                   channel, event_type, utm_source, utm_medium, utm_campaign,
+                                   utm_content, utm_term)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(submission) DO NOTHING
-            """, (token, *lead.values()))
+            """, (token, *lead.values(), *tags.values()))
             if inserted.rowcount:
                 if source_card:
                     conn.execute("INSERT INTO lead_source VALUES (?, ?, ?, ?)",
@@ -516,9 +645,6 @@ def submit_lead():
     return redirect(url_for("module_page", section="contacto", _anchor="solicitud"), code=303)
 
 
-lead_statuses = {"nueva": "Nueva", "contactada": "Contactada", "cerrada": "Cerrada"}
-
-
 @app.post("/admin/solicitudes/<int:lead_id>/estado")
 def update_lead_status(lead_id):
     if not session.get("admin"):
@@ -527,15 +653,12 @@ def update_lead_status(lead_id):
     status = request.form.get("status")
     note = request.form.get("note", "").strip()
     contacted_on = request.form.get("contacted_on", "").strip()
+    next_on = request.form.get("next_on", "").strip()
     revision = request.form.get("revision", type=int)
     if status not in lead_statuses or len(note) > 2000:
         abort(400, "Revisa el estado y la longitud de la nota.")
-    if contacted_on:
-        try:
-            if date.fromisoformat(contacted_on).isoformat() != contacted_on:
-                raise ValueError
-        except ValueError:
-            abort(400, "Selecciona una fecha válida.")
+    if any(value and not valid_date(value) for value in (contacted_on, next_on)):
+        abort(400, "Selecciona una fecha válida.")
     if lead_id > 2 ** 53 - 1:
         abort(404)
     with closing(database()) as conn, conn:
@@ -543,7 +666,7 @@ def update_lead_status(lead_id):
         if not conn.execute("SELECT 1 FROM leads WHERE id = ?", (lead_id,)).fetchone():
             abort(404)
         stored = conn.execute(
-            "SELECT revision, note, contacted_on FROM lead_followup WHERE lead_id = ?", (lead_id,)
+            "SELECT revision, note, contacted_on, next_on FROM lead_followup WHERE lead_id = ?", (lead_id,)
         ).fetchone()
         if revision is not None and revision != (stored[0] if stored else 0):
             abort(409, "Otra sesión actualizó esta solicitud. Recarga la bandeja antes de guardar.")
@@ -551,14 +674,19 @@ def update_lead_status(lead_id):
             note = stored[1]
         if stored and "contacted_on" not in request.form:
             contacted_on = stored[2]
+        if stored and "next_on" not in request.form:
+            next_on = stored[3]
+        quoted_at = datetime.now(timezone.utc).isoformat(timespec="seconds") if status == "cotizada" else ""
         conn.execute("""
-            INSERT INTO lead_followup (lead_id, status, note, contacted_on, revision)
-            VALUES (?, ?, ?, ?, 1)
+            INSERT INTO lead_followup (lead_id, status, note, contacted_on, revision, next_on, quoted_at)
+            VALUES (?, ?, ?, ?, 1, ?, ?)
             ON CONFLICT(lead_id) DO UPDATE SET status = excluded.status, note = excluded.note,
-                contacted_on = excluded.contacted_on, revision = revision + 1
-        """, (lead_id, status, note, contacted_on))
+                contacted_on = excluded.contacted_on, revision = revision + 1, next_on = excluded.next_on,
+                quoted_at = COALESCE(NULLIF(lead_followup.quoted_at, ''), excluded.quoted_at)
+        """, (lead_id, status, note, contacted_on, next_on, quoted_at))
     return redirect(url_for("lead_inbox", estado=request.form.get("filter") or None,
-                            orden=request.form.get("order") or None), code=303)
+                            orden=request.form.get("order") or None,
+                            seguimiento=request.form.get("due_filter") or None), code=303)
 
 
 @app.get("/admin/solicitudes")
@@ -572,6 +700,8 @@ def lead_inbox():
     if status not in lead_statuses:
         status = None
     oldest = request.args.get("orden") == "antiguas"
+    due_only = request.args.get("seguimiento") == "pendiente"
+    today = datetime.now(timezone(timedelta(hours=-5))).date().isoformat()
     direction, sign = ("ASC", ">") if oldest else ("DESC", "<")
     with closing(database()) as conn:
         conn.row_factory = sqlite3.Row
@@ -580,6 +710,7 @@ def lead_inbox():
                    COALESCE(followup.revision, 0) AS followup_revision,
                    COALESCE(followup.note, '') AS note,
                    COALESCE(followup.contacted_on, '') AS contacted_on,
+                   COALESCE(followup.next_on, '') AS next_on,
                    origin.card_id, origin.section AS source_section, origin.title AS source_title,
                    catalog.id AS live_card_id
             FROM leads
@@ -587,13 +718,18 @@ def lead_inbox():
             LEFT JOIN lead_source AS origin ON origin.lead_id = leads.id
             LEFT JOIN catalog ON catalog.id = origin.card_id AND catalog.section = origin.section
             WHERE (? IS NULL OR leads.id {sign} ?)
+              AND (? = 0 OR (
+                  followup.status IN ('nueva', 'contactada', 'cotizada')
+                  AND followup.next_on != '' AND followup.next_on <= ?
+              ))
               AND (? IS NULL OR COALESCE(followup.status, 'nueva') = ?)
             ORDER BY leads.id {direction} LIMIT 51
-        """, (cursor, cursor, status, status)).fetchall()
-    if cursor is None and not oldest and status in (None, "nueva") and rows:
+        """, (cursor, cursor, due_only, today, status, status)).fetchall()
+    if cursor is None and not oldest and not due_only and status in (None, "nueva") and rows:
         session["lead_seen_id"] = max(session.get("lead_seen_id", 0), rows[0]["id"])
     return render_template("lead-inbox.html", leads=rows[:50], status_filter=status, oldest=oldest,
-                           lead_statuses=lead_statuses, csrf=csrf(), email_enabled=bool(mail_config()),
+                           lead_statuses=lead_statuses, event_types=event_types, contact_channels=contact_channels,
+                           due_only=due_only, today=today, csrf=csrf(), email_enabled=bool(mail_config()),
                            next_page=rows[49]["id"] if len(rows) > 50 else None)
 
 
@@ -617,8 +753,19 @@ def catalog_metrics():
             GROUP BY metrics.section, metrics.card_id
             ORDER BY submissions DESC, clicks DESC, views DESC, title
         """, (f"-{days - 1} days",)).fetchall()
+        campaigns = conn.execute("""
+            SELECT leads.utm_source, leads.utm_medium, leads.utm_campaign, leads.utm_content, leads.utm_term,
+                   COUNT(*) AS submissions,
+                   SUM(CASE WHEN followup.quoted_at <> '' THEN 1 ELSE 0 END) AS quotes,
+                   SUM(CASE WHEN followup.status = 'ganada' THEN 1 ELSE 0 END) AS confirmed
+            FROM leads LEFT JOIN lead_followup AS followup ON followup.lead_id = leads.id
+            WHERE leads.created_at >= date('now', ?)
+            GROUP BY leads.utm_source, leads.utm_medium, leads.utm_campaign, leads.utm_content, leads.utm_term
+            ORDER BY submissions DESC, leads.utm_source, leads.utm_campaign, leads.utm_content
+        """, (f"-{days - 1} days",)).fetchall()
     totals = {column: sum(row[column] for row in rows) for column in metric_events.values()}
-    return render_template("catalog-metrics.html", stats=rows, totals=totals, days=days, sections=sections)
+    return render_template("catalog-metrics.html", stats=rows, totals=totals, days=days,
+                           sections=sections, campaigns=campaigns)
 
 
 @app.get("/admin/solicitudes/nuevas")
@@ -807,9 +954,11 @@ def catalog_editor(section):
     if key and key != "nueva" and record is None:
         abort(404)
     entry = record or dict(title="", description="", photos=[], video="", quote="", client="", position=max((item["position"] for item in rows), default=0)+1, revision=0)
+    related_options = linked_catalog_cards() if key and section == "experiencias" else []
     def form(error=None, status=200):
         return render_template("catalog-editor.html", rows=rows, entry=entry, key=key, section=section,
-                               sections=sections, csrf=csrf(), error=error), status
+                               sections=sections, csrf=csrf(), error=error, event_types=event_types,
+                               related_options=related_options), status
     if request.method == "GET":
         return form()
     verify_csrf()
@@ -833,6 +982,22 @@ def catalog_editor(section):
                 result = conn.execute("DELETE FROM catalog WHERE id=? AND section=? AND revision=?", (record["id"], section, previous))
             else:
                 entry = {name: request.form.get(name, "").strip() for name in ("title","description","video","quote","client","button_text","button_url","category")}
+                if section == "conceptos":
+                    for field in ("includes", "ideal_for", "customization"):
+                        entry[field] = request.form.get(field, (record or {}).get(field, "")).strip()
+                        if len(entry[field]) > 2000:
+                            raise ValueError("Los detalles del concepto admiten hasta 2000 caracteres por campo.")
+                if section == "experiencias":
+                    if "case_fields" in request.form:
+                        kind = request.form.get("event_type", "")
+                        selected = set(request.form.getlist("related_cards", type=int))
+                        entry.update(event_type=kind, showcase=request.form.get("showcase") == "yes",
+                                     related_cards=[item["id"] for item in related_options if item["id"] in selected])
+                        if kind and kind not in event_types:
+                            raise ValueError("Selecciona un tipo de evento válido.")
+                    elif record:
+                        entry.update({field: record[field] for field in ("event_type", "showcase", "related_cards")
+                                      if field in record})
                 entry.update(position=request.form.get("position", type=int), revision=previous,
                              photos=[url.strip() for url in request.form.get("photos","").splitlines() if url.strip()])
                 if not entry["title"] or not entry["position"] or not 1 <= entry["position"] <= 999999:
