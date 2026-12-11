@@ -50,14 +50,14 @@
     </ul>
   </section>
   {% endif %}
-  {% if cases %}
-  <section class="collection-section" aria-labelledby="company-cases">
-    <h2 id="company-cases">Eventos empresariales realizados</h2>
+  {% for heading, label, entries in [('company-cases', 'Eventos empresariales realizados', cases), ('company-proposals', 'Propuestas para empresas', proposals)] if entries %}
+  <section class="collection-section" aria-labelledby="{{ heading }}">
+    <h2 id="{{ heading }}">{{ label }}</h2>
     <ul class="preview-grid">
-      {% for record in cases %}{% set preview_section = 'experiencias' %}{% include 'catalog-preview.html' %}{% endfor %}
+      {% for record in entries %}{% set preview_section = 'experiencias' %}{% include 'catalog-preview.html' %}{% endfor %}
     </ul>
   </section>
-  {% endif %}
+  {% endfor %}
 </main>
 {% include 'site-footer.html' %}
 </body>

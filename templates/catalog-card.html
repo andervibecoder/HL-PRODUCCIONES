@@ -22,6 +22,7 @@
     {{ edit_link('Editar ficha', url_for('editor', en_pagina=1, modulo=section, ficha=record.id)) }}
     {% if selected_card %}<h1>{{ record.title }}</h1>{% else %}<h2>{{ record.title }}</h2>{% endif %}
     {% if section == 'conceptos' and record.get('category') %}<p>{{ record.category }}</p>{% endif %}
+    {% if section == 'experiencias' and record.get('publication_kind') == 'proposal' %}<p>Propuesta temática</p>{% endif %}
     {% if section == 'experiencias' and record.get('event_type') %}<p>{{ event_types.get(record.event_type, '') }}</p>{% endif %}
     <div class="card-actions">
       <a class="card-quote" data-card-quote href="{{ url_for('module_page', section='contacto', ficha=record.id, _anchor='solicitud') }}">{{ "Cotizar este concepto" if section == "conceptos" else "Solicitar cotización" }}</a>

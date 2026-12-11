@@ -440,11 +440,13 @@ def catalog_rows(section):
             record["category"] = record.get("category") or concept_categories.get(record.get("title"), "Otros")
     return records
 
-def portfolio_cases():
-    return [
-        row for row in catalog_rows("experiencias")
-        if (row.get("photos") or row.get("video")) and row.get("showcase", True)
-    ]
+def portfolio_experiences():
+    cases, proposals = [], []
+    for row in catalog_rows("experiencias"):
+        if row.get("showcase", True) and (row.get("photos") or row.get("video")):
+            collection = proposals if row.get("publication_kind") == "proposal" else cases
+            collection.append(row)
+    return cases, proposals
 
 
 def linked_catalog_cards():
@@ -455,7 +457,7 @@ def linked_catalog_cards():
 page_descriptions = {
     "conceptos": "Explora las temáticas, el vestuario y los espectáculos de High Level Producciones para eventos.",
     "portafolio": "Conoce el portafolio artístico de High Level Producciones, con colecciones, performances y producción escénica.",
-    "experiencias": "Mira eventos producidos por High Level Producciones y conoce las experiencias de sus clientes.",
+    "experiencias": "Explora propuestas temáticas y eventos producidos por High Level Producciones.",
     "contacto": "Solicita una cotización para tu evento con High Level Producciones. Cuéntanos qué tienes en mente.",
 }
 
@@ -530,11 +532,11 @@ def render_module(section, **context):
         records = [row for row in records if row["category"] == category]
     related_ids = card.get("related_cards", []) if card else []
     related = [item for item in linked_catalog_cards() if item["id"] in related_ids] if related_ids else []
-    cases = portfolio_cases() if section == "portafolio" and not card else []
+    cases, proposals = portfolio_experiences() if section == "portafolio" and not card else ([], [])
     return render_template("module.html", section=section, sections=sections,
                            records=records, values=current()[1], event_types=event_types,
                            contact_channels=contact_channels, categories=categories, category=category,
-                           related=related, cases=cases,
+                           related=related, cases=cases, proposals=proposals,
                            page_description=(description[:160] or page_descriptions[section]),
                            canonical=public_origin + path, share_url=public_origin + path,
                            share_image=urljoin(public_origin + "/", photos[0] if photos else "/media/logo-hl-2026.png"),
@@ -564,9 +566,11 @@ def module_page(section):
 def business_events():
     by_title = {row["title"].casefold(): row for row in catalog_rows("conceptos")}
     concepts = [by_title[title] for title in ("golden luxe", "white sensation", "luxury velvet") if title in by_title]
-    cases = [row for row in portfolio_cases() if row.get("event_type") == "empresarial"]
+    cases, proposals = portfolio_experiences()
     return render_template("business-events.html", values=current()[1], concepts=concepts,
-                           cases=cases, event_types=event_types,
+                           cases=[row for row in cases if row.get("event_type") == "empresarial"],
+                           proposals=[row for row in proposals if row.get("event_type") == "empresarial"],
+                           event_types=event_types,
                            canonical=public_origin + url_for("business_events"))
 
 
@@ -810,6 +814,61 @@ def archive_card(conn, section, key, row):
                         {"position": position, "content": content})
 
 
+def next_catalog_card_id(conn):
+    value, = conn.execute("""
+        SELECT COALESCE(MAX(id), 0) + 1 FROM (
+            SELECT MAX(id) AS id FROM catalog
+            UNION ALL SELECT MAX(target) FROM publication_history WHERE scope='card'
+        )
+    """).fetchone()
+    return value
+
+
+def publish_catalog_editorial(conn):
+    if not conn.execute("INSERT OR IGNORE INTO imports VALUES ('editorial-tematicas-2026')").rowcount:
+        return
+
+    content = json.loads(Path("catalog_editorial.json").read_text(encoding="utf-8"))
+    details = {title.casefold(): fields for title, fields in content["concepts"].items()}
+    concepts = {}
+    rows = conn.execute("SELECT id, position, revision, content FROM catalog WHERE section='conceptos'").fetchall()
+    for card_id, position, revision, raw in rows:
+        record = json.loads(raw)
+        key = record["title"].strip().casefold()
+        concepts[key] = (card_id, record)
+        additions = {field: value for field, value in details.get(key, {}).items() if not record.get(field)}
+        if additions:
+            archive_card(conn, "conceptos", card_id, (revision, position, raw))
+            record.update(additions)
+            conn.execute("UPDATE catalog SET revision=revision+1, content=? WHERE id=?",
+                         (json.dumps(record, ensure_ascii=False), card_id))
+
+    experience_rows = conn.execute("SELECT position, content FROM catalog WHERE section='experiencias'").fetchall()
+    titles = {json.loads(raw)["title"].strip().casefold() for _, raw in experience_rows}
+    position = max((position for position, _ in experience_rows), default=0) + 1
+    card_id = next_catalog_card_id(conn)
+    for proposal in content["proposals"]:
+        source = concepts.get(proposal["concept"].casefold())
+        if source is None or not source[1].get("photos") or proposal["title"].casefold() in titles:
+            continue
+        concept_id, concept = source
+        record = dict(
+            title=proposal["title"], description=proposal["description"], event_type=proposal["event_type"],
+            photos=concept["photos"][:3], photo_alt=concept.get("photo_alt", [])[:3],
+            video="", quote="", client="", showcase=True, publication_kind="proposal", related_cards=[concept_id],
+        )
+        conn.execute("INSERT INTO catalog (id,section,position,revision,content) VALUES (?,'experiencias',?,0,?)",
+                     (card_id, position, json.dumps(record, ensure_ascii=False)))
+        card_id += 1
+        position += 1
+        titles.add(proposal["title"].casefold())
+
+
+with closing(database()) as conn, conn:
+    conn.execute("BEGIN IMMEDIATE")
+    publish_catalog_editorial(conn)
+
+
 def content_files(values, keys):
     names = set()
     for key in keys:
@@ -1001,13 +1060,17 @@ def catalog_editor(section):
                 if section == "experiencias":
                     if "case_fields" in request.form:
                         kind = request.form.get("event_type", "")
+                        publication_kind = request.form.get("publication_kind", (record or {}).get("publication_kind", "event"))
                         selected = set(request.form.getlist("related_cards", type=int))
                         entry.update(event_type=kind, showcase=request.form.get("showcase") == "yes",
+                                     publication_kind=publication_kind,
                                      related_cards=[item["id"] for item in related_options if item["id"] in selected])
                         if kind and kind not in event_types:
                             raise ValueError("Selecciona un tipo de evento válido.")
+                        if publication_kind not in ("event", "proposal"):
+                            raise ValueError("Selecciona una forma de presentación válida.")
                     elif record:
-                        entry.update({field: record[field] for field in ("event_type", "showcase", "related_cards")
+                        entry.update({field: record[field] for field in ("event_type", "showcase", "related_cards", "publication_kind")
                                       if field in record})
                 entry.update(position=request.form.get("position", type=int), revision=previous,
                              photos=[url.strip() for url in request.form.get("photos","").splitlines() if url.strip()])
@@ -1052,14 +1115,8 @@ def catalog_editor(section):
                     result = conn.execute("UPDATE catalog SET content=?,position=?,revision=revision+1 WHERE id=? AND section=? AND revision=?",
                                           (raw, entry["position"], record["id"], section, previous))
                 else:
-                    next_id, = conn.execute("""
-                        SELECT COALESCE(MAX(id), 0) + 1 FROM (
-                            SELECT MAX(id) AS id FROM catalog
-                            UNION ALL SELECT MAX(target) FROM publication_history WHERE scope='card'
-                        )
-                    """).fetchone()
                     result = conn.execute("INSERT INTO catalog (id,section,position,revision,content) VALUES (?,?,?,0,?)",
-                                          (next_id, section, entry["position"], raw))
+                                          (next_catalog_card_id(conn), section, entry["position"], raw))
             if result.rowcount != 1:
                 abort(409, "Otra sesión modificó la ficha. Recarga el editor.")
     except Exception as error:

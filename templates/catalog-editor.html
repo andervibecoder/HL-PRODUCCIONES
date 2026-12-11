@@ -8,13 +8,19 @@
 <form method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ entry.revision }}">
 <label>Nombre <input name="title" required value="{{ entry.title }}"></label>
-<label>{{ 'Qué produjo HL para este evento' if section == 'experiencias' else 'Descripción' }} <textarea name="description" rows="6">{{ entry.description }}</textarea></label>
+<label>{{ 'Descripción de la propuesta o del evento' if section == 'experiencias' else 'Descripción' }} <textarea name="description" rows="6">{{ entry.description }}</textarea></label>
 {% if section == 'conceptos' %}
 <label>Qué incluye <textarea name="includes" rows="2" maxlength="2000">{{ entry.get('includes', '') }}</textarea></label>
 <label>Para qué eventos funciona <textarea name="ideal_for" rows="2" maxlength="2000">{{ entry.get('ideal_for', '') }}</textarea></label>
 <label>Qué se puede personalizar <textarea name="customization" rows="2" maxlength="2000">{{ entry.get('customization', '') }}</textarea></label>
 {% elif section == 'experiencias' %}
 <input type="hidden" name="case_fields" value="1">
+<label>Presentación en el portafolio
+  <select name="publication_kind">
+    <option value="event"{% if entry.get('publication_kind', 'event') == 'event' %} selected{% endif %}>Evento realizado</option>
+    <option value="proposal"{% if entry.get('publication_kind') == 'proposal' %} selected{% endif %}>Propuesta temática</option>
+  </select>
+</label>
 <label>Tipo de evento
   <select name="event_type">
     <option value="">Sin especificar</option>

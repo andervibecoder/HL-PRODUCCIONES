@@ -1,0 +1,244 @@
+{
+  "concepts": {
+    "Oriental Mystic": {
+      "includes": "Vestuario de fantasía oriental, telas en movimiento y una intervención de danza para ambientar la escena.",
+      "ideal_for": "Recepciones, noches temáticas y celebraciones con una puesta en escena envolvente.",
+      "customization": "Paleta, selección musical y formato de recorrido o presentación en escenario."
+    },
+    "Alma Africana": {
+      "includes": "Propuesta escénica de inspiración africana con vestuario de color, patrones llamativos y danza de carácter rítmico.",
+      "ideal_for": "Festivales, encuentros culturales y celebraciones que buscan una apertura enérgica.",
+      "customization": "Tonos del vestuario, composición del elenco y duración de la intervención."
+    },
+    "Mexicano": {
+      "includes": "Vestuario festivo de inspiración mexicana y una intervención de baile para dar color a la celebración.",
+      "ideal_for": "Fiestas temáticas, festivales gastronómicos y celebraciones sociales.",
+      "customization": "Estilo de entrada, selección musical y combinación de colores según el evento."
+    },
+    "Egipcio": {
+      "includes": "Vestuario inspirado en el antiguo Egipto, acentos dorados y una puesta en escena de carácter ceremonial.",
+      "ideal_for": "Fiestas de disfraces, lanzamientos y aperturas que requieren una entrada teatral.",
+      "customization": "Protagonismo de cada personaje, paleta dorada y duración de la presentación."
+    },
+    "Carnaval de Mascaras (Venecia)": {
+      "includes": "Máscaras, siluetas de época y presencia escénica inspirada en un baile veneciano.",
+      "ideal_for": "Galas de máscaras, recepciones elegantes y fiestas temáticas nocturnas.",
+      "customization": "Estilo de máscaras, combinación de vestuario y recorrido de bienvenida."
+    },
+    "Carnaval de Río (Samba)": {
+      "includes": "Vestuario de carnaval y una propuesta de samba para animar una entrada, la pista o el escenario.",
+      "ideal_for": "Fiestas sociales, carnavales y cierres de celebraciones que buscan movimiento.",
+      "customization": "Número de artistas, recorrido y selección musical según el espacio."
+    },
+    "Carnaval de Barranquilla": {
+      "includes": "Vestuario y baile inspirados en el Carnaval de Barranquilla, con color y energía para una comparsa.",
+      "ideal_for": "Ferias, celebraciones colombianas, fiestas empresariales y fechas festivas.",
+      "customization": "Personajes, recorrido y duración de la comparsa según el lugar."
+    },
+    "Carnaval de las Flores": {
+      "includes": "Vestuario de inspiración floral y una intervención coreográfica que destaca por su colorido.",
+      "ideal_for": "Ferias, desfiles, activaciones y eventos con una ambientación floral.",
+      "customization": "Paleta de flores, recorrido y momentos de entrada de los artistas."
+    },
+    "Las Vegas": {
+      "includes": "Vestuario de revista escénica, brillo y una intervención coreográfica de estilo Las Vegas.",
+      "ideal_for": "Galas, cenas empresariales y espectáculos con un momento central de alto impacto visual.",
+      "customization": "Estilo del vestuario, número de artistas y duración del número de escenario."
+    },
+    "Mouling Rouge": {
+      "includes": "Puesta en escena de cabaret parisino con vestuario teatral y coreografía de revista.",
+      "ideal_for": "Cenas temáticas, galas y fiestas con una ambientación de cabaret.",
+      "customization": "Paleta, tono de la coreografía y formato de presentación según el público."
+    },
+    "Gogo Dancers": {
+      "includes": "Artistas con vestuario de pista e intervenciones de baile para acompañar la música del evento.",
+      "ideal_for": "Fiestas nocturnas, activaciones, clubes y celebraciones con DJ.",
+      "customization": "Estilo musical, vestuario y tiempos de salida de los artistas."
+    },
+    "Sexy Style": {
+      "includes": "Vestuario escénico estilizado y una coreografía de presencia expresiva.",
+      "ideal_for": "Fiestas nocturnas y espectáculos para un público adulto.",
+      "customization": "Nivel de teatralidad, selección musical y estilo del vestuario según el contexto."
+    },
+    "Cabaret": {
+      "includes": "Vestuario teatral y un número coreográfico inspirado en la revista y el cabaret.",
+      "ideal_for": "Cenas con espectáculo, galas temáticas y eventos en espacios con escenario.",
+      "customization": "Composición del elenco, duración del número y tono de la puesta en escena."
+    },
+    "Burlesque": {
+      "includes": "Vestuario de revista y una intervención de baile con gestualidad y estética burlesque.",
+      "ideal_for": "Fiestas temáticas y espectáculos teatrales para un público adulto.",
+      "customization": "Tono del número, música y vestuario según el público y la ambientación."
+    },
+    "Charleston (Años 40s)": {
+      "includes": "Vestuario de aire vintage y una coreografía inspirada en el charlestón y el jazz de salón.",
+      "ideal_for": "Galas retro, fiestas de época y recepciones con música en vivo o grabada.",
+      "customization": "Estilo de vestuario, repertorio y formato de pista o escenario."
+    },
+    "Rock and roll (Años 60s)": {
+      "includes": "Vestuario retro y baile inspirado en el rock and roll para animar la pista.",
+      "ideal_for": "Fiestas de época, aniversarios y celebraciones con una banda sonora retro.",
+      "customization": "Selección de canciones, apariencia del vestuario y dinámica de las salidas."
+    },
+    "Disco (Años 70s)": {
+      "includes": "Vestuario de brillo y baile de estética disco para intervenir la pista o el escenario.",
+      "ideal_for": "Fiestas retro, celebraciones empresariales y noches con música de los setenta.",
+      "customization": "Paleta, selección musical y entradas de los artistas coordinadas con la pista."
+    },
+    "Old West (Vaqueras)": {
+      "includes": "Vestuario de vaqueras y una intervención de baile inspirada en el oeste americano.",
+      "ideal_for": "Fiestas vaqueras, celebraciones temáticas y activaciones con ambientación western.",
+      "customization": "Colores, accesorios y coreografía según el tono del evento."
+    },
+    "Tulum Prestige": {
+      "includes": "Vestuario de aire bohemio y presencia escénica con una estética de resort y naturaleza.",
+      "ideal_for": "Recepciones al aire libre, fiestas de destino y encuentros de marca.",
+      "customization": "Paleta de tonos naturales, recorrido y formato de bienvenida o presentación."
+    },
+    "Golden Luxe": {
+      "includes": "Vestuario en tonos dorados y una intervención escénica de presentación, recepción o apertura.",
+      "ideal_for": "Galas, premiaciones, lanzamientos y celebraciones con una estética de lujo.",
+      "customization": "Acentos de color, composición del elenco y momento de entrada dentro de la agenda."
+    },
+    "White Sensation": {
+      "includes": "Vestuario en blanco y una intervención coreográfica que acompaña una ambientación monocromática.",
+      "ideal_for": "Fiestas blancas, galas, recepciones y encuentros empresariales.",
+      "customization": "Matices del blanco, accesorios y formato de recorrido o presentación."
+    },
+    "Luxury Velvet": {
+      "includes": "Vestuario de acabado elegante y una intervención escénica pensada para una ambientación sofisticada.",
+      "ideal_for": "Galas, cenas empresariales y celebraciones con una estética íntima y elegante.",
+      "customization": "Paleta, detalles del vestuario y ritmo de la presentación según el espacio."
+    },
+    "Neón Party": {
+      "includes": "Vestuario de colores neón y una intervención de baile pensada para una ambientación luminosa.",
+      "ideal_for": "Fiestas de pista, activaciones, celebraciones juveniles y cierres con DJ.",
+      "customization": "Combinación de colores, estilo musical y coordinación con la iluminación del lugar."
+    },
+    "Festival Electrónico (Coachella)": {
+      "includes": "Vestuario de estética festivalera e intervenciones de baile que acompañan una selección electrónica.",
+      "ideal_for": "Festivales, fiestas al aire libre y eventos de marca con DJ.",
+      "customization": "Mezcla de estilos, paleta, recorrido y momentos de aparición según la programación."
+    },
+    "Tropical (Salsa, Bachata, Urbano)": {
+      "includes": "Vestuario tropical y una intervención que puede combinar salsa, bachata y baile urbano.",
+      "ideal_for": "Fiestas sociales, celebraciones empresariales y eventos con una pista activa.",
+      "customization": "Mezcla de ritmos, participación del público y duración de la intervención."
+    },
+    "Elementum (Aire)": {
+      "includes": "Vestuario de líneas ligeras y movimiento escénico inspirado en el aire.",
+      "ideal_for": "Aperturas sensoriales, espectáculos conceptuales y eventos de marca.",
+      "customization": "Paleta, desplazamientos escénicos y participación dentro de una secuencia de elementos."
+    },
+    "Elementum (Agua)": {
+      "includes": "Vestuario de inspiración acuática y una propuesta coreográfica de movimientos fluidos.",
+      "ideal_for": "Galas, lanzamientos y espectáculos con una narrativa ligada al agua.",
+      "customization": "Tonos, ritmo de la coreografía e integración con la iluminación disponible."
+    },
+    "Elementum (Tierra)": {
+      "includes": "Vestuario con tonos y referencias naturales y una propuesta escénica inspirada en la tierra.",
+      "ideal_for": "Eventos de marca, espectáculos sensoriales y celebraciones de temática natural.",
+      "customization": "Paleta, composición del elenco y relación con los otros elementos en escena."
+    },
+    "Elementum (Fuego)": {
+      "includes": "Vestuario en tonos cálidos y una coreografía intensa inspirada en el fuego.",
+      "ideal_for": "Aperturas con fuerza visual, lanzamientos y espectáculos conceptuales.",
+      "customization": "Gama cromática, intensidad del movimiento y duración de la intervención."
+    },
+    "Tribal Spirit": {
+      "includes": "Vestuario de estética tribal contemporánea e intervención coreográfica de carácter ritual.",
+      "ideal_for": "Festivales, eventos de inmersión y aperturas con una estética orgánica.",
+      "customization": "Paleta, ritmo y disposición del elenco para recorrido o escenario."
+    },
+    "Hadas": {
+      "includes": "Vestuario de fantasía y personajes que recorren el espacio o presentan una escena breve.",
+      "ideal_for": "Eventos familiares, celebraciones de fantasía y ambientaciones de jardín encantado.",
+      "customization": "Colores, personajes y dinámica de interacción según la edad del público."
+    },
+    "Baywatch": {
+      "includes": "Vestuario inspirado en guardavidas de playa y una intervención con estética veraniega.",
+      "ideal_for": "Fiestas de piscina, activaciones de verano y eventos con temática de playa.",
+      "customization": "Estilo del vestuario, selección musical y recorrido según las zonas del evento."
+    },
+    "Paraíso Tropical": {
+      "includes": "Vestuario de inspiración isleña y una intervención alegre para una ambientación de playa o jardín.",
+      "ideal_for": "Fiestas de verano, recepciones al aire libre y celebraciones de temática tropical.",
+      "customization": "Paleta de la ambientación, ritmo de entrada y formato de bienvenida o pista."
+    },
+    "Galáctico": {
+      "includes": "Vestuario de estética futurista y una propuesta escénica inspirada en el espacio.",
+      "ideal_for": "Lanzamientos, eventos de tecnología y fiestas futuristas.",
+      "customization": "Colores, accesorios y coordinación con luces y visuales disponibles."
+    },
+    "Circus": {
+      "includes": "Personajes con vestuario de circo e intervenciones escénicas de bienvenida o animación.",
+      "ideal_for": "Eventos familiares, festivales y celebraciones con una ambientación circense.",
+      "customization": "Selección de personajes, recorrido y duración de las apariciones."
+    },
+    "Halloween": {
+      "includes": "Personajes temáticos, vestuario de Halloween y una intervención escénica de fantasía oscura.",
+      "ideal_for": "Fiestas de disfraces, activaciones de temporada y eventos familiares o nocturnos.",
+      "customization": "Nivel de susto, selección de personajes y recorrido según el público."
+    },
+    "Navidad": {
+      "includes": "Personajes y vestuario navideño para una bienvenida, recorrido o presentación de temporada.",
+      "ideal_for": "Encendidos navideños, fiestas de fin de año y actividades familiares.",
+      "customization": "Personajes, música, colores y duración según la programación del evento."
+    },
+    "Futbolera (Sport heritage)": {
+      "includes": "Vestuario de estética futbolera e intervenciones para animar una convocatoria deportiva.",
+      "ideal_for": "Lanzamientos, encuentros comerciales y celebraciones alrededor del fútbol.",
+      "customization": "Acentos de color, dinámica de entrada y coordinación con la programación deportiva."
+    }
+  },
+  "proposals": [
+    {
+      "concept": "Golden Luxe",
+      "title": "Recepción Golden Luxe",
+      "event_type": "empresarial",
+      "description": "Una recepción de gala con vestuarios dorados y artistas que dan la bienvenida. La entrada puede convertirse en un número de apertura coordinado con la premiación o el lanzamiento."
+    },
+    {
+      "concept": "White Sensation",
+      "title": "Encuentro White Sensation",
+      "event_type": "empresarial",
+      "description": "Una propuesta en blanco para dar continuidad visual a una gala o un encuentro de marca. El elenco puede recibir a los asistentes y presentar una intervención breve antes del acto principal."
+    },
+    {
+      "concept": "Carnaval de Barranquilla",
+      "title": "Entrada de Carnaval de Barranquilla",
+      "event_type": "social",
+      "description": "Una comparsa inspirada en el Carnaval de Barranquilla para acompañar una entrada, recorrer el espacio y animar el inicio de la celebración con vestuarios de carnaval."
+    },
+    {
+      "concept": "Neón Party",
+      "title": "Noche Neón",
+      "event_type": "social",
+      "description": "Una propuesta de baile para abrir la pista o acompañar al DJ. Los vestuarios neón pueden coordinarse con la iluminación y la paleta elegida para la fiesta."
+    },
+    {
+      "concept": "Las Vegas",
+      "title": "Escena Las Vegas",
+      "event_type": "escenico",
+      "description": "Un número de revista inspirado en Las Vegas, con vestuarios de brillo y una intervención coreográfica pensada para un momento central en el escenario."
+    },
+    {
+      "concept": "Disco (Años 70s)",
+      "title": "Disco en la pista",
+      "event_type": "social",
+      "description": "Una escena de estética disco para una fiesta retro. El vestuario y las salidas del elenco pueden acompañar el paso de la recepción a la pista de baile."
+    },
+    {
+      "concept": "Tropical (Salsa, Bachata, Urbano)",
+      "title": "Celebración Tropical",
+      "event_type": "social",
+      "description": "Un formato para animar la pista con salsa, bachata y baile urbano. El repertorio y los momentos de aparición del elenco se ajustan al ritmo de la celebración."
+    },
+    {
+      "concept": "Hadas",
+      "title": "Jardín de Hadas",
+      "event_type": "social",
+      "description": "Personajes de fantasía para recibir a las familias, recorrer una ambientación de jardín y presentar una escena breve adecuada al público."
+    }
+  ]
+}

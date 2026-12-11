@@ -48,26 +48,28 @@
     {% endfor %}
   </nav>
   {% endif %}
-  {% if section == 'portafolio' and cases %}
-  <section class="collection-section" aria-labelledby="cases-heading">
-    <h2 id="cases-heading">Eventos realizados</h2>
+  {% if section == 'portafolio' %}
+  {% for heading, label, entries in [('cases-heading', 'Eventos realizados', cases), ('proposals-heading', 'Propuestas temáticas', proposals)] if entries %}
+  <section class="collection-section" aria-labelledby="{{ heading }}">
+    <h2 id="{{ heading }}">{{ label }}</h2>
     <ul class="preview-grid">
-      {% for record in cases %}{% set preview_section = 'experiencias' %}{% include 'catalog-preview.html' %}{% endfor %}
+      {% for record in entries %}{% set preview_section = 'experiencias' %}{% include 'catalog-preview.html' %}{% endfor %}
     </ul>
   </section>
+  {% endfor %}
   {% endif %}
   {% if records and section == "experiencias" %}
     <div class="experience-cards">
       {% for record in records %}{% include 'catalog-card.html' %}{% endfor %}
     </div>
   {% elif records %}
-    {% if section == 'portafolio' and cases %}<h2>Muestras del portafolio</h2>{% endif %}
+    {% if section == 'portafolio' and (cases or proposals) %}<h2>Muestras del portafolio</h2>{% endif %}
     <ul class="preview-grid">
       {% for record in records %}{% set preview_section = section %}{% include 'catalog-preview.html' %}{% endfor %}
     </ul>
   {% elif section == 'experiencias' %}
     <dl class="experience-summary">{% for t,d in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}{% if values[t] or values[d] %}<div><dt>{{ values[t] }}</dt><dd>{{ values[d] }}</dd></div>{% endif %}{% endfor %}</dl>
-  {% elif not cases %}
+  {% elif not (cases or proposals) %}
     <p>Próximamente publicaremos nuevas fichas.</p>
   {% endif %}
 {% endif %}
