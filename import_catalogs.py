@@ -58,19 +58,19 @@ for section in ("conceptos", "portafolio"):
     catalogs[section] = records
 Path("catalogos.json").write_text(json.dumps(catalogs, ensure_ascii=False))
 
-# Keep the original for larger screens and generate only variants that save bytes.
-for section_records in catalogs.values():
-    urls = {url for record in section_records for url in record["photos"]}
-    for url in urls:
-        original = Path("public" + url)
-        original_bytes = original.stat().st_size
-        with Image.open(original) as photo:
-            for width in (480, 840, 1280):
-                if photo.width <= width:
-                    continue
-                resized = photo.resize((width, max(1, round(photo.height * width / photo.width))),
-                                       Image.Resampling.LANCZOS)
-                variant = original.with_name(f"{original.stem}.variant-{width}.webp")
-                resized.save(variant, "WEBP", quality=82, method=4)
-                if variant.stat().st_size >= original_bytes:
-                    variant.unlink()
+# Keep originals for detail pages and generate only variants that save bytes.
+catalog_photos = {Path("public" + url) for records in catalogs.values() for record in records for url in record["photos"]}
+event_photos = {photo for photo in (root / "eventos").glob("*.webp") if ".variant-" not in photo.stem}
+for original in sorted(catalog_photos | event_photos):
+    original_bytes = original.stat().st_size
+    widths = (320, 480, 840, 1280) if original in event_photos else (480, 840, 1280)
+    with Image.open(original) as photo:
+        for width in widths:
+            if photo.width <= width:
+                continue
+            resized = photo.resize((width, max(1, round(photo.height * width / photo.width))),
+                                   Image.Resampling.LANCZOS)
+            variant = original.with_name(f"{original.stem}.variant-{width}.webp")
+            resized.save(variant, "WEBP", quality=82, method=4)
+            if variant.stat().st_size >= original_bytes:
+                variant.unlink()

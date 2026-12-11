@@ -3,3 +3,7 @@
 {{ edit_link('Editar pie de página', url_for('editor', en_pagina=1, grupo='Contacto')) }}
 {% endif %}
 <footer class="site-footer" id="contacto">{% if request.endpoint != 'module_page' or section != 'contacto' %}<h2>{{ values['f52'] }}</h2>{% endif %}<div><a href="{{ values['f46'] }}">{{ values['f47'] }}</a><a href="{{ values['f50'] }}">{{ values['f51'] }}</a></div></footer>
+{% if request.endpoint in ('home', 'module_page', 'business_events', 'submit_lead') %}
+{% set whatsapp_card = selected_card if selected_card else source_card %}
+<script src="/catalogo.js" defer data-whatsapp-context="{{ whatsapp_card.id if whatsapp_card else '' }}"></script>
+{% endif %}

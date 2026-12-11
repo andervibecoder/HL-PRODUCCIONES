@@ -61,7 +61,10 @@ with tempfile.TemporaryDirectory() as directory:
     assert b"/contacto?tipo=empresarial#solicitud" in client.get("/eventos-empresariales").data
     assert b'<option value="empresarial" selected>' in client.get("/contacto?tipo=empresarial").data
     sitemap = client.get("/sitemap.xml")
-    assert sitemap.status_code == 200 and sitemap.data.count(b"<loc>") == 6
+    assert sitemap.status_code == 200 and sitemap.data.count(b"<loc>") == 57
+    assert b"/conceptos?ficha=" in sitemap.data and b"/experiencias?ficha=" in sitemap.data
+    assert b"/portafolio?ficha=" in sitemap.data and b"/contacto?ficha=" not in sitemap.data
+    assert b"/portafolio?ficha=48</loc>" not in sitemap.data
     assert b"Sitemap:" in client.get("/robots.txt").data
     visitor = app.test_client()
     assert visitor.get("/admin/solicitudes/respaldo").status_code == 401
@@ -86,6 +89,14 @@ with tempfile.TemporaryDirectory() as directory:
                         headers={"Sec-Fetch-Site": "cross-site"}).status_code == 204
     assert visitor.get("/admin/metricas").status_code == 302
     assert visitor.get("/admin/historial").status_code == 302
+    for reference in (str(card_id), str(card_id), "", "99999999"):
+        assert visitor.post("/catalogo/actividad", data={"ficha": reference, "evento": "whatsapp"},
+                            headers={"Sec-Fetch-Site": "same-origin"}).status_code == 204
+    with sqlite3.connect(Path(directory) / "contenido.sqlite") as clicks:
+        assert clicks.execute("""
+            SELECT card_id, utm_campaign, clicks FROM whatsapp_clicks ORDER BY card_id
+        """).fetchall() == [(0, "Eventos de empresa", 1), (card_id, "Eventos de empresa", 2)]
+        assert clicks.execute("SELECT count(*) FROM leads").fetchone()[0] == 0
     contact = visitor.get(f"/contacto?ficha={card_id}").get_data(as_text=True)
     assert f'name="ficha" value="{card_id}"' in contact
     submission = re.search(r'name="submission" value="([a-f0-9]+)"', contact)[1]
@@ -154,9 +165,19 @@ with tempfile.TemporaryDirectory() as directory:
     assert 'id="proposals-heading"' in experiences and 'id="experience-cases-heading"' in experiences
     corporate = visitor.get("/eventos-empresariales").get_data(as_text=True)
     assert "Fiesta de SURA en The Brown" in corporate and "Fiestas de Itagüí" not in corporate
+    contextual_quote = app.test_client()
     for case in cases:
-        assert case["title"] in experiences and case["title"] in portfolio
-        assert all(visitor.get(photo).status_code == 200 for photo in case["photos"])
+        assert case["title"] in experiences and case["title"] not in portfolio
+        for photo in case["photos"]:
+            assert visitor.get(photo).status_code == 200
+            thumbnail = photo.removesuffix(".webp") + ".variant-320.webp"
+            assert visitor.get(thumbnail).status_code == 200
+            assert Path("public" + thumbnail).stat().st_size < Path("public" + photo).stat().st_size
+        assert case["photos"][0].removesuffix(".webp") + ".variant-320.webp" in experiences
+        if case["event_type"] == "empresarial":
+            contact_url = f"/contacto?ficha={case['id']}"
+            assert b'<option value="empresarial" selected>' in contextual_quote.get(contact_url).data
+            assert b'<option value="social" selected>' in contextual_quote.get(contact_url + "&tipo=social").data
         detail = visitor.get(f"/experiencias?ficha={case['id']}").get_data(as_text=True)
         assert case["description"] in detail and "Servicios y conceptos relacionados" in detail
     for proposal in proposals:
@@ -174,6 +195,7 @@ with tempfile.TemporaryDirectory() as directory:
     panel_url = f"/admin?modulo=experiencias&ficha={proposal['id']}"
     panel = client.get(panel_url).get_data(as_text=True)
     assert '<option value="propuesta" selected>' in panel
+    assert b'<option value="empresarial" selected>' in contextual_quote.get(f"/contacto?ficha={proposal['id']}").data
     with client.session_transaction() as session:
         proposal_csrf = session["csrf"]
     edit = client.post(panel_url, data={
@@ -209,7 +231,9 @@ with tempfile.TemporaryDirectory() as directory:
     assert client.post(edit_photos, data={
         "csrf": proposal_csrf, "revision": framed["revision"], "title": framed["title"],
         "position": framed["position"], "photos": new_url + "\n" + saved_url,
+        "use_fields": "1", "uses": ["pista", "invalido"],
     }).status_code == 303
+    assert catalog_rows("conceptos")[0]["uses"] == ["pista"]
     assert '--photo-x: 5%; --photo-y: 10%' in visitor.get("/conceptos").get_data(as_text=True)
     assert '--photo-x: 20%; --photo-y: 30%' in visitor.get(f"/conceptos?ficha={framed['id']}").get_data(as_text=True)
 
@@ -230,7 +254,11 @@ with tempfile.TemporaryDirectory() as directory:
     assert f'/conceptos?ficha={card_id}' in inbox.get_data(as_text=True)
     assert client.get("/admin/metricas").status_code == 200
     assert b"contacto@example.com" not in client.get("/admin/metricas").data
-    assert b"Anuncio nocturno" in client.get("/admin/metricas").data
+    metrics = client.get("/admin/metricas").get_data(as_text=True)
+    assert "Anuncio nocturno" in metrics
+    whatsapp_section = metrics.split("<h2>Clics directos a WhatsApp</h2>", 1)[1]
+    assert origin_card["title"] in whatsapp_section and "Enlace general" in whatsapp_section
+    assert "Eventos de empresa" in whatsapp_section and "<td>2</td>" in whatsapp_section
     with client.session_transaction() as admin:
         lead_csrf = admin["csrf"]
     assert client.post("/admin/solicitudes/1/estado", data={"status": "contactada"}).status_code == 403
@@ -254,6 +282,10 @@ with tempfile.TemporaryDirectory() as directory:
     filtered = client.get("/conceptos?" + urlencode({"categoria": category})).get_data(as_text=True)
     assert filtered.count('class="preview-card"') == sum(row["category"] == category for row in catalog_rows("conceptos"))
     assert f"<p>{category}</p>" not in filtered
+    matches = client.get("/conceptos?q=neon&uso=pista").get_data(as_text=True)
+    assert matches.count('class="preview-card"') == 1 and "Neón Party" in matches
+    assert "No encontramos conceptos" in client.get("/conceptos?q=neon&uso=recepcion").get_data(as_text=True)
+    assert b'<link rel="canonical" href=' in client.get("/conceptos?q=neon").data
     for route in ("/", "/conceptos", "/portafolio", "/experiencias", "/contacto"):
         page = client.get(route)
         assert b"data-live-edit" in page.data and b"<dialog" in page.data, route
@@ -294,7 +326,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert "Testimonio de prueba" in experiences and 'id="experience-cases-heading"' in experiences
     row = next(row for row in catalog_rows("experiencias") if row["title"] == "Evento de prueba")
     assert 'alt="Artista durante el evento"' in experiences
-    assert "Evento de prueba" in client.get("/portafolio").get_data(as_text=True)
+    assert "Evento de prueba" not in client.get("/portafolio").get_data(as_text=True)
     assert "Evento de prueba" in client.get("/eventos-empresariales").get_data(as_text=True)
     case_detail = client.get(f"/experiencias?ficha={row['id']}").get_data(as_text=True)
     assert "Servicios y conceptos relacionados" in case_detail

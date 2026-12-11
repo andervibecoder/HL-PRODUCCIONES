@@ -8,7 +8,7 @@
 <meta property="og:description" content="{{ page_description }}">
 <meta property="og:url" content="{{ share_url }}">
 <meta property="og:image" content="{{ share_image }}">
-<link rel="stylesheet" href="/estilos.css"><link rel="stylesheet" href="/modulos.css"><script src="/carrusel.js" defer></script>{% if section == "contacto" %}<script src="/cotizacion.js" defer></script>{% else %}<script src="/catalogo.js" defer></script>{% endif %}<link rel="stylesheet" href="/site-shell.css"><link rel="icon" type="image/png" href="/media/logo-hl-2026.png">{% include 'live-edit-head.html' %}</head>
+<link rel="stylesheet" href="/estilos.css"><link rel="stylesheet" href="/modulos.css"><script src="/carrusel.js" defer></script>{% if section == "contacto" %}<script src="/cotizacion.js" defer></script>{% endif %}<link rel="stylesheet" href="/site-shell.css"><link rel="icon" type="image/png" href="/media/logo-hl-2026.png">{% include 'live-edit-head.html' %}</head>
 <body>
 {% include 'site-header.html' %}
 <main class="module">
@@ -36,21 +36,33 @@
   <h1>{{ module_title }}</h1>
   {{ edit_link('Editar título de la página', url_for('editor', en_pagina=1, campo={'conceptos':'f10', 'experiencias':'f12', 'portafolio':'f54'}[section])) }}
   {{ edit_link('Crear ficha', url_for('editor', en_pagina=1, modulo=section, ficha='nueva')) }}
-  {% if section == 'conceptos' and categories %}
+  {% if section == 'conceptos' %}
+  <form class="catalog-search" role="search" action="{{ url_for('module_page', section=section) }}">
+    <label for="concept-query">Buscar por nombre</label>
+    <div>
+      <input id="concept-query" type="search" name="q" maxlength="100" value="{{ query }}">
+      <button>Buscar</button>
+    </div>
+    {% if category %}<input type="hidden" name="categoria" value="{{ category }}">{% endif %}
+    {% if use %}<input type="hidden" name="uso" value="{{ use }}">{% endif %}
+  </form>
+  <nav aria-label="Filtrar por uso" class="category-filters">
+    <a href="{{ url_for('module_page', section=section, categoria=category or None, q=query or None) }}"{% if not use %} aria-current="true"{% endif %}>Todos los usos</a>
+    {% for key, label in concept_uses.items() %}
+    <a href="{{ url_for('module_page', section=section, categoria=category or None, q=query or None, uso=key) }}"{% if use == key %} aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% if categories %}
   <nav aria-label="Filtrar por temática" class="category-filters">
-    <a href="{{ url_for('module_page', section=section) }}"{% if not category %} aria-current="true"{% endif %}>Todas</a>
+    <a href="{{ url_for('module_page', section=section, q=query or None, uso=use or None) }}"{% if not category %} aria-current="true"{% endif %}>Todas las temáticas</a>
     {% for group in categories %}
-    <a href="{{ url_for('module_page', section=section, categoria=group) }}"{% if category == group %} aria-current="true"{% endif %}>{{ group }}</a>
+    <a href="{{ url_for('module_page', section=section, categoria=group, q=query or None, uso=use or None) }}"{% if category == group %} aria-current="true"{% endif %}>{{ group }}</a>
     {% endfor %}
   </nav>
   {% endif %}
-  {% if section == 'portafolio' and cases %}
-  <section class="collection-section" aria-labelledby="cases-heading">
-    <h2 id="cases-heading">Eventos realizados</h2>
-    <ul class="preview-grid">
-      {% for record in cases %}{% set preview_section = 'experiencias' %}{% include 'catalog-preview.html' %}{% endfor %}
-    </ul>
-  </section>
+  {% if query or use or category %}
+  <p class="catalog-result">{{ records|length }} {{ 'concepto' if records|length == 1 else 'conceptos' }} · <a href="{{ url_for('module_page', section=section) }}">Quitar filtros</a></p>
+  {% endif %}
   {% endif %}
   {% if section == 'experiencias' %}
     {% if proposals %}
@@ -74,12 +86,13 @@
     <dl class="experience-summary">{% for t,d in [('f38','f39'),('f40','f41'),('f42','f43'),('f44','f45')] %}{% if values[t] or values[d] %}<div><dt>{{ values[t] }}</dt><dd>{{ values[d] }}</dd></div>{% endif %}{% endfor %}</dl>
     {% endif %}
   {% elif records %}
-    {% if section == 'portafolio' and cases %}<h2>Muestras del portafolio</h2>{% endif %}
     <ul class="preview-grid">
       {% set show_preview_category = not category %}
       {% for record in records %}{% set preview_section = section %}{% include 'catalog-preview.html' %}{% endfor %}
     </ul>
-  {% elif not cases and not portfolio_cta %}
+  {% elif section == 'conceptos' and (query or use or category) %}
+    <p>No encontramos conceptos con esos filtros.</p>
+  {% elif not portfolio_cta %}
     <p>Próximamente publicaremos nuevas fichas.</p>
   {% endif %}
   {% if portfolio_cta %}
