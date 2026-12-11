@@ -1,0 +1,51 @@
+name: Auditar textos públicos de HL
+on:
+  push:
+    branches: [codex/auditoria-textos-hl]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python -m pip install beautifulsoup4
+      - name: Leer el texto publicado
+        run: |
+          python - <<'PY'
+          from collections import Counter
+          from concurrent.futures import ThreadPoolExecutor
+          from urllib.request import Request, urlopen
+          from bs4 import BeautifulSoup
+
+          origin = 'https://hlproducciones.com'
+          paths = ['/', '/conceptos', '/experiencias', '/portafolio', '/contacto', '/eventos-empresariales']
+          def document(path):
+              with urlopen(Request(origin + path, headers={'User-Agent':'HL copy review'}), timeout=15) as response:
+                  assert response.status == 200
+                  return BeautifulSoup(response.read(), 'html.parser')
+
+          documents = dict(zip(paths, map(document, paths)))
+          for path, soup in documents.items():
+              print(f'\n=== {path} ===')
+              for element in soup.select('main h1, main h2, main dt, main dd, main p, main a:not(.preview-card a), main small, footer h2, footer a'):
+                  if element.get('hidden') is not None:
+                      continue
+                  print(element.name, element.get_text(' ', strip=True), element.get('href', ''))
+              print('Tarjetas', len(soup.select('.preview-card')), [a.get_text(' ', strip=True) for a in soup.select('.preview-card h3')])
+
+          catalog = [a['href'] for a in documents['/conceptos'].select('.preview-card > a')]
+          with ThreadPoolExecutor(max_workers=6) as pool:
+              concept_pages = list(pool.map(document, catalog))
+          entries = []
+          for soup in concept_pages:
+              card = soup.select_one('.catalog-detail')
+              paragraphs = [p.get_text(' ', strip=True) for p in card.select('.copy > p')]
+              entries.extend(paragraphs[1:])
+          print('Descripciones introductorias', len(entries), 'Textos idénticos', [item for item in Counter(entries).items() if item[1] > 1])
+          for soup in concept_pages[:3]:
+              card = soup.select_one('.catalog-detail')
+              print('FICHA', [el.get_text(' ', strip=True) for el in card.select('.copy > h1, .copy > p, .copy dt, .copy dd, .copy a')])
+          proposal = documents['/experiencias'].select_one('.preview-card > a')
+          if proposal:
+              print('PROPUESTA', [el.get_text(' ', strip=True) for el in document(proposal['href']).select('main h1, main h2, main p, .card-actions a')])
+          PY
