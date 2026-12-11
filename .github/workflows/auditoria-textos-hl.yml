@@ -1,51 +1,78 @@
-name: Auditar textos públicos de HL
+name: Verificar la edición de textos de HL
 on:
   push:
     branches: [codex/auditoria-textos-hl]
 permissions:
   contents: read
 jobs:
-  audit:
+  compile:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - run: docker build --progress=plain .
+  production:
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
       - run: python -m pip install beautifulsoup4
-      - name: Leer el texto publicado
+      - name: Revisar contenido y rutas por HTTPS
         run: |
           python - <<'PY'
-          from collections import Counter
+          import time
           from concurrent.futures import ThreadPoolExecutor
           from urllib.request import Request, urlopen
           from bs4 import BeautifulSoup
 
-          origin = 'https://hlproducciones.com'
-          paths = ['/', '/conceptos', '/experiencias', '/portafolio', '/contacto', '/eventos-empresariales']
-          def document(path):
-              with urlopen(Request(origin + path, headers={'User-Agent':'HL copy review'}), timeout=15) as response:
-                  assert response.status == 200
+          origins = ['https://hlproducciones.com', 'https://hl-producciones-production.up.railway.app']
+
+          def document(origin, path):
+              with urlopen(Request(origin + path, headers={'User-Agent': 'HL copy verification AND-230'}), timeout=15) as response:
+                  assert response.status == 200, path
                   return BeautifulSoup(response.read(), 'html.parser')
 
-          documents = dict(zip(paths, map(document, paths)))
-          for path, soup in documents.items():
-              print(f'\n=== {path} ===')
-              for element in soup.select('main h1, main h2, main dt, main dd, main p, main a:not(.preview-card a), main small, footer h2, footer a'):
-                  if element.get('hidden') is not None:
-                      continue
-                  print(element.name, element.get_text(' ', strip=True), element.get('href', ''))
-              print('Tarjetas', len(soup.select('.preview-card')), [a.get_text(' ', strip=True) for a in soup.select('.preview-card h3')])
+          for attempt in range(32):
+              try:
+                  for origin in origins:
+                      assert len(document(origin, '/').select('main a[href="/conceptos"]')) == 1
+                  break
+              except (AssertionError, OSError):
+                  time.sleep(15)
+          else:
+              raise AssertionError('Los cambios aún no aparecen en ambos dominios')
 
-          catalog = [a['href'] for a in documents['/conceptos'].select('.preview-card > a')]
-          with ThreadPoolExecutor(max_workers=6) as pool:
-              concept_pages = list(pool.map(document, catalog))
-          entries = []
-          for soup in concept_pages:
-              card = soup.select_one('.catalog-detail')
-              paragraphs = [p.get_text(' ', strip=True) for p in card.select('.copy > p')]
-              entries.extend(paragraphs[1:])
-          print('Descripciones introductorias', len(entries), 'Textos idénticos', [item for item in Counter(entries).items() if item[1] > 1])
-          for soup in concept_pages[:3]:
-              card = soup.select_one('.catalog-detail')
-              print('FICHA', [el.get_text(' ', strip=True) for el in card.select('.copy > h1, .copy > p, .copy dt, .copy dd, .copy a')])
-          proposal = documents['/experiencias'].select_one('.preview-card > a')
-          if proposal:
-              print('PROPUESTA', [el.get_text(' ', strip=True) for el in document(proposal['href']).select('main h1, main h2, main p, .card-actions a')])
+          for origin in origins:
+              home = document(origin, '/')
+              assert home.select_one('main .intro a[href="/conceptos"]')
+              assert home.select_one('main a[href="/contacto#solicitud"]')
+              contact = document(origin, '/contacto')
+              assert contact.select_one('#solicitud form input[name="permission"]')
+              assert contact.select_one('input[name="event_date"]')
+              assert not contact.select_one('footer h2')
+              assert len(contact.select('a[href^="https://wa.me/"]')) == 1
+              assert len(contact.select('a[href^="https://www.instagram.com/"]')) == 1
+              assert 'Comparte los datos básicos de tu evento' not in contact.get_text()
+              assert 'Déjala en blanco' not in contact.get_text()
+              experiences = document(origin, '/experiencias')
+              assert 'Próximamente publicaremos aquí eventos realizados.' not in experiences.get_text()
+              assert len(experiences.select('[aria-labelledby="proposals-heading"] .preview-card')) == 6
+              assert 'Imágenes de vestuarios del catálogo.' in experiences.get_text()
+              proposal = experiences.select_one('.preview-card > a')
+              assert 'Propuesta temática' in document(origin, proposal['href']).select_one('.catalog-detail').get_text()
+              assert len(document(origin, '/portafolio').select('.preview-card')) >= 6
+              corporate = document(origin, '/eventos-empresariales')
+              assert corporate.select_one('a[href^="/contacto?tipo=empresarial"]')
+              catalog = document(origin, '/conceptos')
+              cards = [card['href'] for card in catalog.select('.preview-card > a')]
+              assert len(cards) == 38
+              filtered = document(origin, '/conceptos?categoria=Carnavales')
+              assert filtered.select('.preview-card') and not filtered.select('.preview-copy p')
+              assert catalog.select('.preview-copy p')
+              with ThreadPoolExecutor(max_workers=6) as pool:
+                  for ficha in pool.map(lambda path: document(origin, path), cards):
+                      text = ficha.select_one('.catalog-detail').get_text(' ', strip=True)
+                      assert all(label in text for label in ('Qué incluye', 'Ideal para', 'Personalización'))
+                      assert not any(start in text for start in ('Conecta tu evento con la fuerza de la naturaleza',
+                                                                   'Elegancia absoluta, presencia escénica'))
+              print(f'{origin}: 38 fichas, seis propuestas, portada, formulario, portafolio y eventos empresariales verificados')
           PY
