@@ -48,4 +48,21 @@
   </table>
 </div>
 {% else %}<p>Aún no hay solicitudes en este período.</p>{% endif %}
+<h2>Clics directos a WhatsApp</h2>
+{% if whatsapp %}
+<div class="admin-table-wrap" tabindex="0" role="region" aria-label="Clics directos a WhatsApp por ficha y campaña">
+  <table class="admin-table">
+    <thead><tr><th scope="col">Ficha</th><th scope="col">Origen</th><th scope="col">Medio</th><th scope="col">Campaña</th><th scope="col">Anuncio</th><th scope="col">Término</th><th scope="col">Clics</th></tr></thead>
+    <tbody>
+    {% for row in whatsapp %}
+      <tr>
+        <th scope="row">{% if row.live_card_id %}<a href="{{ url_for('module_page', section=row.section, ficha=row.card_id) }}">{{ row.title }}</a>{% else %}{{ row.title or 'Enlace general' }}{% endif %}</th>
+        <td>{{ row.utm_source or '—' }}</td><td>{{ row.utm_medium or '—' }}</td><td>{{ row.utm_campaign or '—' }}</td><td>{{ row.utm_content or '—' }}</td><td>{{ row.utm_term or '—' }}</td>
+        <td>{{ row.clicks }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}<p>Aún no hay clics directos a WhatsApp en este período.</p>{% endif %}
 {% endblock %}

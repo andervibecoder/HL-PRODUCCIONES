@@ -298,3 +298,15 @@ header nav{flex-wrap:wrap}.module{padding:clamp(28px,5vw,88px) 4.6vw;max-width:1
   height: auto;
   aspect-ratio: 4 / 3;
 }
+
+.catalog-search { margin-block: 1.25rem; }
+.catalog-search label { display: block; margin-bottom: .35rem; font-weight: 700; }
+.catalog-search > div { display: flex; gap: .5rem; max-width: 32rem; }
+.catalog-search input {
+  flex: 1; min-width: 0; min-height: 44px; padding: .65rem;
+  border: 1px solid #93836e; border-radius: .25rem; background: #fff; color: inherit; font: inherit;
+}
+.catalog-search button { padding-inline: 1rem; border-radius: .25rem; }
+.category-filters + .category-filters { margin-top: .65rem; }
+.catalog-result { margin-block: 1rem; }
+.catalog-result a { text-decoration: underline; text-underline-offset: .2em; }

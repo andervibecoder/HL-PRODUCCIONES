@@ -13,6 +13,7 @@ import sqlite3
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from unicodedata import combining, normalize
 from urllib.parse import urljoin, urlsplit
 from uuid import uuid4
 from xml.etree.ElementTree import Element, SubElement, tostring
@@ -35,9 +36,11 @@ if os.getenv("RAILWAY_ENVIRONMENT_ID") and not os.path.ismount(data):
     raise RuntimeError("El volumen de contenido debe estar montado.")
 files = data / "archivos"
 files.mkdir(parents=True, exist_ok=True)
-public_origin = os.getenv("HL_PUBLIC_URL", "https://hl-producciones-production.up.railway.app").rstrip("/")
+public_origin = os.getenv("HL_PUBLIC_URL", "https://hlproducciones.com").rstrip("/")
 schema = json.loads(Path("fields.json").read_text())
 defaults = {key: field["default"] for key, field in schema.items()}
+editorial = json.loads(Path("editorial.json").read_text(encoding="utf-8"))
+concept_uses = {"apertura": "Apertura", "recepcion": "Recepción", "pista": "Abrir la pista"}
 
 legacy_links = {"f5":"#inicio","f7":"#inicio","f9":"#conceptos","f11":"#experiencias","f13":"#contacto","f22":"/media/portafolio.pdf","f30":"https://wa.me/573024646764?text=Quiero%20consultar%20por%20Golden%20Luxe","f32":"https://wa.me/573024646764?text=Quiero%20consultar%20por%20White%20Sensation","f34":"/media/conceptos.pdf"}
 
@@ -121,6 +124,14 @@ with closing(database()) as conn, conn:
         )
     """)
     conn.execute("""
+        CREATE TABLE IF NOT EXISTS whatsapp_clicks (
+            day TEXT NOT NULL, card_id INTEGER NOT NULL, section TEXT NOT NULL, title TEXT NOT NULL,
+            utm_source TEXT NOT NULL, utm_medium TEXT NOT NULL, utm_campaign TEXT NOT NULL,
+            utm_content TEXT NOT NULL, utm_term TEXT NOT NULL, clicks INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (day, card_id, section, utm_source, utm_medium, utm_campaign, utm_content, utm_term)
+        )
+    """)
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS publication_history (
             id INTEGER PRIMARY KEY, scope TEXT NOT NULL, section TEXT NOT NULL,
             target INTEGER NOT NULL, revision INTEGER NOT NULL, label TEXT NOT NULL,
@@ -185,6 +196,10 @@ for variant in Path("public/media").glob("*/*.variant-*.webp"):
     original, width = variant.stem.rsplit(".variant-", 1)
     source = "/" + str((variant.parent / (original + ".webp")).relative_to("public"))
     variant_sources.setdefault(source, []).append(f"/{variant.relative_to('public')} {width}w")
+
+for source, variants in variant_sources.items():
+    with Image.open(Path("public" + source)) as image:
+        variants.append(f"{source} {image.width}w")
 
 app.jinja_env.globals["photo_srcset"] = lambda url: ", ".join(variant_sources.get(url, ()))
 
@@ -447,14 +462,15 @@ def catalog_rows(section):
     if section == "conceptos":
         for record in records:
             record["category"] = record.get("category") or concept_categories.get(record.get("title"), "Otros")
+            record.setdefault("uses", [key for key, titles in editorial["uses"].items() if record["title"] in titles])
     return records
 
-def portfolio_cases():
-    return [
-        row for row in catalog_rows("experiencias")
-        if row.get("experience_kind") != "propuesta"
-        and (row.get("photos") or row.get("video")) and row.get("showcase", True)
-    ]
+def is_portfolio_cta(record):
+    return record["title"].strip().casefold() == "agenda tu experiencia"
+
+
+def search_text(value):
+    return "".join(char for char in normalize("NFD", value.casefold()) if not combining(char))
 
 
 def next_catalog_id(conn):
@@ -485,6 +501,9 @@ def sitemap():
     entries = Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
     paths = [url_for("home"), url_for("business_events"),
              *(url_for("module_page", section=section) for section in page_descriptions)]
+    for section in sections:
+        paths.extend(url_for("module_page", section=section, ficha=card["id"]) for card in catalog_rows(section)
+                     if section != "portafolio" or not is_portfolio_cta(card))
     for path in paths:
         SubElement(SubElement(entries, "url"), "loc").text = public_origin + path
     return Response(tostring(entries, encoding="utf-8", xml_declaration=True), mimetype="application/xml")
@@ -525,13 +544,24 @@ def catalog_activity():
         return "", 204
     request.max_content_length = 1024
     event = request.form.get("evento")
-    if event not in ("view", "quote"):
+    if event not in ("view", "quote", "whatsapp"):
         return "", 204
     if reserve_request("catalog_metrics", 120, 60):
         return "", 204
     with closing(database()) as conn, conn:
-        card = card_reference(conn, request.form.get("ficha"))
-        if card:
+        reference = request.form.get("ficha")
+        card = card_reference(conn, reference) if reference else None
+        if event == "whatsapp" and (card or not reference):
+            origin = (card["id"], card["section"], card["title"]) if card else (0, "", "")
+            tags = campaign_tags(session.get("campaign", {}))
+            conn.execute("""
+                INSERT INTO whatsapp_clicks
+                    (day, card_id, section, title, utm_source, utm_medium, utm_campaign, utm_content, utm_term, clicks)
+                VALUES (date('now'), ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                ON CONFLICT(day, card_id, section, utm_source, utm_medium, utm_campaign, utm_content, utm_term)
+                DO UPDATE SET clicks = clicks + 1, title = excluded.title
+            """, (*origin, *tags.values()))
+        elif card:
             record_metric(conn, card, event)
     return "", 204
 
@@ -543,27 +573,34 @@ def render_module(section, **context):
     photos = (card.get("photos") or []) if card else []
     records = catalog_rows(section) if section != "contacto" and not card else []
     proposals = []
-    portfolio_cta = section == "portafolio" and any(
-        row["title"].strip().casefold() == "agenda tu experiencia" for row in records
-    )
+    portfolio_cta = section == "portafolio" and any(is_portfolio_cta(row) for row in records)
     if portfolio_cta:
-        records = [row for row in records if row["title"].strip().casefold() != "agenda tu experiencia"]
+        records = [row for row in records if not is_portfolio_cta(row)]
     if section == "experiencias":
         proposals = [row for row in records if row.get("experience_kind") == "propuesta"]
         records = [row for row in records if row.get("experience_kind") != "propuesta"]
-    categories = sorted({row["category"] for row in records}) if section == "conceptos" else []
-    category = request.args.get("categoria", "")
-    if category not in categories:
-        category = ""
-    if category:
-        records = [row for row in records if row["category"] == category]
+    categories = []
+    category = query = use = ""
+    if section == "conceptos" and not card:
+        categories = sorted({row["category"] for row in records})
+        requested_category = request.args.get("categoria", "")
+        category = requested_category if requested_category in categories else ""
+        requested_use = request.args.get("uso", "")
+        use = requested_use if requested_use in concept_uses else ""
+        query = request.args.get("q", "")[:100].strip()
+        terms = search_text(query).split()
+        records = [
+            row for row in records if (not category or row["category"] == category)
+            and (not use or use in row["uses"])
+            and all(term in search_text(row["title"]) for term in terms)
+        ]
     related_ids = card.get("related_cards", []) if card else []
     related = [item for item in linked_catalog_cards() if item["id"] in related_ids] if related_ids else []
-    cases = portfolio_cases() if section == "portafolio" and not card else []
     return render_template("module.html", section=section, sections=sections,
                            records=records, values=current()[1], event_types=event_types,
                            contact_channels=contact_channels, categories=categories, category=category,
-                           related=related, cases=cases, proposals=proposals, portfolio_cta=portfolio_cta,
+                           query=query, use=use, concept_uses=concept_uses,
+                           related=related, proposals=proposals, portfolio_cta=portfolio_cta,
                            page_description=(description[:160] or page_descriptions[section]),
                            canonical=public_origin + path, share_url=public_origin + path,
                            share_image=urljoin(public_origin + "/", photos[0] if photos else "/media/logo-hl-2026.png"),
@@ -579,6 +616,8 @@ def module_page(section):
             card = card_reference(conn, reference)
     if section == "contacto":
         kind = request.args.get("tipo")
+        if kind not in event_types and card:
+            kind = card.get("event_type")
         return render_module(section, lead_token=uuid4().hex, source_card=card,
                              lead={"event_type": kind} if kind in event_types else {},
                              lead_sent=session.pop("lead_sent", False))
@@ -593,7 +632,11 @@ def module_page(section):
 def business_events():
     by_title = {row["title"].casefold(): row for row in catalog_rows("conceptos")}
     concepts = [by_title[title] for title in ("golden luxe", "white sensation", "luxury velvet") if title in by_title]
-    cases = [row for row in portfolio_cases() if row.get("event_type") == "empresarial"]
+    cases = [
+        row for row in catalog_rows("experiencias")
+        if row.get("event_type") == "empresarial" and row.get("experience_kind") != "propuesta"
+        and (row.get("photos") or row.get("video")) and row.get("showcase", True)
+    ]
     return render_template("business-events.html", values=current()[1], concepts=concepts,
                            cases=cases, event_types=event_types,
                            canonical=public_origin + url_for("business_events"))
@@ -803,9 +846,21 @@ def catalog_metrics():
             GROUP BY leads.utm_source, leads.utm_medium, leads.utm_campaign, leads.utm_content, leads.utm_term
             ORDER BY submissions DESC, leads.utm_source, leads.utm_campaign, leads.utm_content
         """, (f"-{days - 1} days",)).fetchall()
+        whatsapp = conn.execute("""
+            SELECT activity.card_id, activity.section, catalog.id AS live_card_id,
+                   COALESCE(json_extract(catalog.content, '$.title'), MAX(activity.title)) AS title,
+                   activity.utm_source, activity.utm_medium, activity.utm_campaign,
+                   activity.utm_content, activity.utm_term, SUM(activity.clicks) AS clicks
+            FROM whatsapp_clicks AS activity
+            LEFT JOIN catalog ON catalog.id = activity.card_id AND catalog.section = activity.section
+            WHERE activity.day >= date('now', ?)
+            GROUP BY activity.card_id, activity.section, activity.utm_source, activity.utm_medium,
+                     activity.utm_campaign, activity.utm_content, activity.utm_term
+            ORDER BY clicks DESC, title, activity.utm_campaign
+        """, (f"-{days - 1} days",)).fetchall()
     totals = {column: sum(row[column] for row in rows) for column in metric_events.values()}
     return render_template("catalog-metrics.html", stats=rows, totals=totals, days=days,
-                           sections=sections, campaigns=campaigns)
+                           sections=sections, campaigns=campaigns, whatsapp=whatsapp)
 
 
 @app.get("/admin/solicitudes/nuevas")
@@ -840,7 +895,6 @@ def archive_card(conn, section, key, row):
 
 
 def seed_editorial():
-    editorial = json.loads(Path("editorial.json").read_text(encoding="utf-8"))
     with closing(database()) as conn, conn:
         if not conn.execute("INSERT OR IGNORE INTO imports VALUES ('editorial-and-228')").rowcount:
             return
@@ -1153,7 +1207,7 @@ def catalog_editor(section):
     def form(error=None, status=200):
         return render_template("catalog-editor.html", rows=rows, entry=entry, key=key, section=section,
                                sections=sections, csrf=csrf(), error=error, event_types=event_types,
-                               related_options=related_options), status
+                               concept_uses=concept_uses, related_options=related_options), status
     if request.method == "GET":
         return form()
     verify_csrf()
@@ -1178,6 +1232,11 @@ def catalog_editor(section):
             else:
                 entry = {name: request.form.get(name, "").strip() for name in ("title","description","video","quote","client","button_text","button_url","category")}
                 if section == "conceptos":
+                    if "use_fields" in request.form:
+                        selected_uses = set(request.form.getlist("uses"))
+                        entry["uses"] = [key for key in concept_uses if key in selected_uses]
+                    elif record:
+                        entry["uses"] = record["uses"]
                     for field in ("includes", "ideal_for", "customization"):
                         entry[field] = request.form.get(field, (record or {}).get(field, "")).strip()
                         if len(entry[field]) > 2000:

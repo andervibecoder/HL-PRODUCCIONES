@@ -16,6 +16,13 @@
 <label>Qué incluye <textarea name="includes" rows="2" maxlength="2000">{{ entry.get('includes', '') }}</textarea></label>
 <label>Para qué eventos funciona <textarea name="ideal_for" rows="2" maxlength="2000">{{ entry.get('ideal_for', '') }}</textarea></label>
 <label>Qué se puede personalizar <textarea name="customization" rows="2" maxlength="2000">{{ entry.get('customization', '') }}</textarea></label>
+<fieldset class="catalog-use-options">
+  <legend>Usos del concepto</legend>
+  <input type="hidden" name="use_fields" value="1">
+  {% for key, label in concept_uses.items() %}
+  <label><input type="checkbox" name="uses" value="{{ key }}"{% if key in entry.get('uses', []) %} checked{% endif %}> {{ label }}</label>
+  {% endfor %}
+</fieldset>
 {% elif section == 'experiencias' %}
 <input type="hidden" name="case_fields" value="1">
 <label>Tipo de publicación
@@ -37,7 +44,7 @@
     {% endfor %}
   </select>
 </label>
-<label><input type="checkbox" name="showcase" value="yes"{% if entry.get('showcase', true) %} checked{% endif %}> Mostrar el evento realizado en Portafolio si tiene foto o video</label>
+<label><input type="checkbox" name="showcase" value="yes"{% if entry.get('showcase', true) %} checked{% endif %}> Destacar en la página empresarial si es un evento de empresa y tiene foto o video</label>
 {% endif %}
 <label>Texto del botón de contacto <input name="button_text" value="{{ entry.get('button_text', '') }}" placeholder="Consultar por WhatsApp"></label>
 <label>Destino del botón <input name="button_url" value="{{ entry.get('button_url', '') }}" placeholder="Usar WhatsApp de la empresa"></label>
