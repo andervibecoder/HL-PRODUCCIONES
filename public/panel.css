@@ -8,3 +8,19 @@
 .admin-table caption { text-align: start; font-weight: 700; padding: .75rem 0; }
 .admin-table :is(th, td) { text-align: start; border-bottom: 1px solid #a79375; padding: .65rem; }
 .admin-table td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
+
+.photo-editor { min-width: 0; margin: 1.25rem 0; border: 1px solid #a59885; }
+.photo-editor legend { font-weight: 700; }
+.photo-editor p { margin: .75rem 0 .5rem; }
+.photo-editor-preview { width: min(100%, 34rem); aspect-ratio: 4 / 3; background: #191612; }
+.photo-editor-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.photo-editor-preview img:active { cursor: grabbing; }
+.photo-editor-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0 1rem; }
+.photo-editor-controls input { padding: 0; min-height: 32px; accent-color: #835a33; }

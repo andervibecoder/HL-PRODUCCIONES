@@ -1,4 +1,5 @@
 """Exercise catalog import, navigation and publication in an isolated build database."""
+import json
 import os
 import re
 import secrets
@@ -43,6 +44,14 @@ with tempfile.TemporaryDirectory() as directory:
     assert all(link in home for link in (b"/contacto#solicitud", b"/portafolio", b"/conceptos", b"/eventos-empresariales"))
     home_main = home.split(b"<main>", 1)[1].split(b"</main>", 1)[0]
     assert home_main.count(b'href="/conceptos"') == 1
+    assert b"Shows y vestuarios para eventos en" in home_main
+    assert all(label in home for label in (b">Portafolio</a>", b">Conceptos</a>", b">Experiencias</a>", b">Contacto</a>"))
+    business = client.get("/eventos-empresariales").get_data(as_text=True)
+    assert all(title in business for title in ("Lanzamientos", "Activaciones de marca", "Celebraciones de empresa"))
+    portfolio = client.get("/portafolio").get_data(as_text=True)
+    assert "Música en vivo" in portfolio
+    assert '<a class="card-quote" href="/contacto#solicitud">Cotizar mi evento</a>' in portfolio
+    assert "AGENDA TU EXPERIENCIA" not in portfolio
     contact_page = client.get("/contacto").get_data(as_text=True)
     assert contact_page.count("Hablemos de tu evento.") == 1
     assert contact_page.count('href="https://wa.me/573024646764"') == 1
@@ -121,7 +130,8 @@ with tempfile.TemporaryDirectory() as directory:
             assert all(Path("public" + url).is_file() for url in row["photos"])
     concept_details = ("includes", "ideal_for", "customization")
     concepts = catalog_rows("conceptos")
-    assert sum(not concept["description"] for concept in concepts) == 7
+    assert sum(not concept["description"] for concept in concepts) == 37
+    assert "personajes de catrina" in next(concept["description"] for concept in concepts if concept["title"] == "Mexicano")
     for concept in concepts:
         detail = visitor.get(f"/conceptos?ficha={concept['id']}")
         markup = detail.get_data(as_text=True)
@@ -165,6 +175,34 @@ with tempfile.TemporaryDirectory() as directory:
     assert edit.status_code == 303
     assert "Propuesta editada en el panel" in client.get("/experiencias").get_data(as_text=True)
     assert proposal["title"] not in client.get("/portafolio").get_data(as_text=True)
+    photo_card = catalog_rows("conceptos")[0]
+    edit_photos = f"/admin?modulo=conceptos&ficha={photo_card['id']}"
+    saved_url = photo_card["photos"][0]
+    def photo_form(**overrides):
+        payload = {
+            "csrf": proposal_csrf, "revision": photo_card["revision"], "title": photo_card["title"],
+            "position": photo_card["position"], "photos": saved_url,
+            "photo_frames": json.dumps({
+                "saved": {saved_url: {"fit": "contain", "x": 20, "y": 30}},
+                "uploads": [{"fit": "cover", "x": 5, "y": 10}],
+            }),
+            "photos_file": (BytesIO(Path("public/media/escena.webp").read_bytes()), "artista.webp"),
+        }
+        return payload | overrides
+
+    assert client.post(edit_photos, data=photo_form(photo_frames='{"saved": {}, "uploads": [{"fit": "cover", "x": 101, "y": 10}]}')).status_code == 400
+    assert client.post(edit_photos, data=photo_form()).status_code == 303
+    framed = catalog_rows("conceptos")[0]
+    new_url = framed["photos"][1]
+    assert framed["photo_frames"][new_url] == {"fit": "cover", "x": 5, "y": 10}
+    assert framed["photo_frames"][saved_url] == {"fit": "contain", "x": 20, "y": 30}
+    assert client.post(edit_photos, data={
+        "csrf": proposal_csrf, "revision": framed["revision"], "title": framed["title"],
+        "position": framed["position"], "photos": new_url + "\n" + saved_url,
+    }).status_code == 303
+    assert '--photo-x: 5%; --photo-y: 10%' in visitor.get("/conceptos").get_data(as_text=True)
+    assert '--photo-x: 20%; --photo-y: 30%' in visitor.get(f"/conceptos?ficha={framed['id']}").get_data(as_text=True)
+
     assert client.get("/admin/solicitudes/nuevas").json["count"] == 1
     backup = client.get("/admin/solicitudes/respaldo")
     backup_path = Path(directory) / "test-backup.sqlite"
@@ -240,7 +278,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert result.json["offset"] == offset + len(block)
         if offset == 0:
             assert client.post(chunk_url+"0", data=block, headers={"X-CSRF-Token":csrf}).json["offset"] == len(block)
-    response = client.post(url, data=dict(csrf=csrf, carga=token, position="1", title="Evento de prueba", case_fields="1", event_type="empresarial", showcase="yes", related_cards=str(card_id), photo_alt="Artista durante el evento", quote="Testimonio de prueba", client="Cliente de prueba", photos_file=(BytesIO(Path("public/media/escena.webp").read_bytes()),"evento.webp")))
+    response = client.post(url, data=dict(csrf=csrf, carga=token, position="1", title="Evento de prueba", description="HL presentó una apertura coreográfica.", client_request="El cliente pidió una apertura.", case_fields="1", event_type="empresarial", showcase="yes", related_cards=str(card_id), photo_alt="Artista durante el evento", quote="Testimonio de prueba", client="Cliente de prueba", photos_file=(BytesIO(Path("public/media/escena.webp").read_bytes()),"evento.webp")))
     assert response.status_code == 303
     experiences = client.get("/experiencias").get_data(as_text=True)
     assert "Testimonio de prueba" in experiences and 'id="experience-cases-heading"' in experiences
@@ -250,6 +288,8 @@ with tempfile.TemporaryDirectory() as directory:
     assert "Evento de prueba" in client.get("/eventos-empresariales").get_data(as_text=True)
     case_detail = client.get(f"/experiencias?ficha={row['id']}").get_data(as_text=True)
     assert "Servicios y conceptos relacionados" in case_detail
+    assert "Qué pidió el cliente" in case_detail and "El cliente pidió una apertura." in case_detail
+    assert "Qué produjo HL" in case_detail and "HL presentó una apertura coreográfica." in case_detail
     assert f"/conceptos?ficha={card_id}" in case_detail
     video = client.get(row["video"], headers={"Range":"bytes=0-11"})
     assert video.status_code == 206 and video.data == block[:12]

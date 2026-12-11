@@ -79,8 +79,11 @@
       {% set show_preview_category = not category %}
       {% for record in records %}{% set preview_section = section %}{% include 'catalog-preview.html' %}{% endfor %}
     </ul>
-  {% elif not cases %}
+  {% elif not cases and not portfolio_cta %}
     <p>Próximamente publicaremos nuevas fichas.</p>
+  {% endif %}
+  {% if portfolio_cta %}
+  <div class="card-actions"><a class="card-quote" href="{{ url_for('module_page', section='contacto', _anchor='solicitud') }}">Cotizar mi evento</a></div>
   {% endif %}
 {% endif %}
 </main>

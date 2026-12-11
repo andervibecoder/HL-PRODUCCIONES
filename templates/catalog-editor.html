@@ -8,7 +8,10 @@
 <form method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ entry.revision }}">
 <label>Nombre <input name="title" required value="{{ entry.title }}"></label>
-<label>Descripción <textarea name="description" rows="6">{{ entry.description }}</textarea></label>
+{% if section == 'experiencias' %}
+<label>Qué pidió el cliente <textarea name="client_request" maxlength="2000" rows="3">{{ entry.get('client_request', '') }}</textarea></label>
+{% endif %}
+<label>{{ 'Qué produjo HL o descripción de la propuesta' if section == 'experiencias' else 'Descripción' }} <textarea name="description" rows="6">{{ entry.description }}</textarea></label>
 {% if section == 'conceptos' %}
 <label>Qué incluye <textarea name="includes" rows="2" maxlength="2000">{{ entry.get('includes', '') }}</textarea></label>
 <label>Para qué eventos funciona <textarea name="ideal_for" rows="2" maxlength="2000">{{ entry.get('ideal_for', '') }}</textarea></label>
@@ -44,6 +47,29 @@
 <label>Descripción accesible de cada foto, una por línea y en el mismo orden. Deja una línea vacía para usar el título de la ficha.
 <textarea name="photo_alt" rows="4">{{ entry.get('photo_alt', [])|join('\n') }}</textarea></label>
 <label>Añadir fotos a la galería <input type="file" multiple name="photos_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+<fieldset class="photo-editor" data-photo-editor hidden>
+  <legend>Encuadre de las fotos</legend>
+  <input type="hidden" name="photo_frames">
+  <script type="application/json" data-photo-frames>{{ entry.get('photo_frames', {})|tojson }}</script>
+  <label>Foto <select data-photo-choice></select></label>
+  <label>Ajuste
+    <select data-photo-fit>
+      <option value="contain">Mostrar foto completa</option>
+      <option value="cover">Llenar el marco con recorte</option>
+    </select>
+  </label>
+  <p>Arrastra la foto o ajusta la posición con los controles.</p>
+  <div class="photo-editor-preview" data-photo-preview>
+    <img alt="Vista previa del encuadre" draggable="false">
+  </div>
+  <div class="photo-editor-controls">
+    <label>Posición horizontal <input type="range" min="0" max="100" step="1" value="50" data-photo-x></label>
+    <label>Posición vertical <input type="range" min="0" max="100" step="1" value="50" data-photo-y></label>
+  </div>
+  <button class="simple" type="button" data-photo-reset>Centrar foto</button>
+  <p data-photo-error role="status" hidden>No se pudo cargar esta foto para la vista previa.</p>
+</fieldset>
+<script defer src="/encuadre.js"></script>
 {% if section == 'experiencias' %}
 <label>Dirección del video <input name="video" value="{{ entry.video }}"></label>
 <label>Subir video vertical u horizontal (MP4 o WebM) <input type="file" name="video_file" accept="video/mp4,video/webm"></label>

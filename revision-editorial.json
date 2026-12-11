@@ -1,0 +1,135 @@
+{
+  "concepts": {
+    "Alma Africana": {
+      "before": "Si buscas impacto auténtico y vibrante, esta es tu temática, Activa la energía, el ritmo y la fuerza en tu evento, Agenda tu experiencia africana al mejor estilo (High Level) con HL Producciones",
+      "after": ""
+    },
+    "Mouling Rouge": {
+      "before": "Glamour parisino y seducción escénica de alto impacto. Transforma tu evento en una noche icónica y sofisticada. Agenda tu producción exclusiva. Diseña tu experiencia Moulin Rouge con nosotros",
+      "after": ""
+    },
+    "Mexicano": {
+      "before": "Cultura, arte y tradición en una puesta en escena inolvidable, dale a tu evento una atmósfera icónica y sofisticada, Cotiza tu experiencia de Catrinas y Mariachis hoy mismo con HL Producciones",
+      "after": "El montaje puede incluir personajes de catrina y música de mariachi."
+    },
+    "Carnaval de Mascaras (Venecia)": {
+      "before": "Misterio, elegancia y sofisticación en cada detalle, convierte tu evento en una noche de lujo inolvidable. Diseña tu gala veneciana con nuestro equipo creativo y agenda tu experiencia de máscaras ahora",
+      "after": ""
+    },
+    "Carnaval de Río (Samba)": {
+      "before": "Energía, brillo y ritmo que no se puede ignorar, lleva la Samba a tu escenario con nivel internacional. Si quieres impacto inmediato y fiesta total, esta es tu temática",
+      "after": ""
+    },
+    "Oriental Mystic": {
+      "before": "Lleva la mística y la elegancia ancestral a tu evento, convirtiendo tu espacio en un espectáculo de tradición y lujo escénico Escríbenos y diseña tu experiencia oriental a la medida de tu evento",
+      "after": ""
+    },
+    "Egipcio": {
+      "before": "Misterio, poder y elegancia ancestral sobre el escenario, Si buscas una temática imponente y memorable, escríbenos y diseñemos tu show egipcio. Convirtiendo tu evento en una experiencia digna de faraones",
+      "after": ""
+    },
+    "Las Vegas": {
+      "before": "Luces, glamour y espectáculo de alto nivel. Si quieres impacto inmediato y energía imparable, reserva tu producción hoy mismo. convierte tu evento en una experiencia estilo Las Vegas",
+      "after": ""
+    },
+    "Tulum Prestige": {
+      "before": "Sofisticación bohemia y vibra internacional en un solo concepto, Eleva tu evento con la estética más exclusiva del momento. Escríbenos y hazlo realidad con nuestra experiencia Tulum",
+      "after": ""
+    },
+    "Carnaval de Barranquilla": {
+      "before": "Haz que tu evento se convierta en una verdadera celebración caribeña, Sabor, tradición y explosión de color en cada movimiento, Vive el carnaval en versión premium con HL",
+      "after": ""
+    },
+    "Golden Luxe": {
+      "before": "Brillo, opulencia y presencia premium en cada detalle, Si quieres que tu evento proyecte lujo absoluto, contáctanos y hagámoslo realidad. Diseña tu experiencia Golden Luxe con HL Producciones",
+      "after": ""
+    },
+    "White Sensation": {
+      "before": "Pureza, elegancia y alto impacto visual en total armonía, Eleva tu evento con una estética impecable y sofisticada, Reserva tu experiencia White Sensation y convierte tu evento en una experiencia exclusiva",
+      "after": ""
+    },
+    "Tribal Spirit": {
+      "before": "Activa la fuerza ancestral, el ritmo y la energía primitiva en su máxima expresión. Si buscas un espectáculo auténtico, poderoso y visualmente imponente, escríbenos y llevemos tu evento a otro nivel. Diseña tu experiencia Tribal Spirit con una producción de alto impacto",
+      "after": ""
+    },
+    "Luxury Velvet": {
+      "before": "Texturas, profundidad y elegancia escénica incomparable, Transforma tu evento en una noche de distinción y glamour, Escríbenos hoy y reserva tu experiencia Luxury Velvet",
+      "after": ""
+    },
+    "Carnaval de las Flores": {
+      "before": "Tradición, color y alegría en versión premium. Celebra con una producción vibrante y elegante. Reserva tu experiencia ahora. Lleva la esencia floral a tu evento",
+      "after": ""
+    },
+    "Neón Party": {
+      "before": "Color, energía y atmósfera vibrante que enciende la noche, Lleva la diversión a otro nivel con un concepto moderno y dinámico. Escríbenos y agenda tu fecha. Activa tu evento con nuestra Neón Party",
+      "after": ""
+    },
+    "Galáctico": {
+      "before": "Futurismo, luces y una experiencia fuera de este mundo. Haz que tus invitados vivan una experiencia inmersiva y espectacular. Cotiza ahora. Diseña tu evento galáctico con HL PRODUCCIONES",
+      "after": ""
+    },
+    "Charleston (Años 40s)": {
+      "before": "Glamour clásico y ritmo elegante para una noche inolvidable, revive la sofisticación de otra época con un show de alto nivel. reserva tu experiencia vintage con HL",
+      "after": ""
+    },
+    "Burlesque": {
+      "before": "Seducción sofisticada y estética impecable en cada acto, Atrévete a ofrecer un show elegante, provocador y memorable. Contáctanos ahora. Diseña tu experiencia burlesque personalizada",
+      "after": ""
+    },
+    "Festival Electrónico (Coachella)": {
+      "before": "Vibra artística, moda y energía contemporánea, haz que tu evento sea tendencia, crea tu festival privado con HL PRODUCCIONES, Escríbenos y diseñemos tu experiencia Coachella",
+      "after": ""
+    },
+    "Gogo Dancers": {
+      "before": "Energía dinámica que eleva la atmósfera al instante. Movimiento, actitud y presencia escénica que conectan con el público. Reserva tu producción ahora. Activa tu evento con nuestros gogo dancers",
+      "after": ""
+    },
+    "Disco (Años 70s)": {
+      "before": "Brillo, ritmo y espectáculo visual sin límites, Haz que la fiesta suba de nivel con nuestra producción disco premium. Convierte tu evento en una pista de baile inolvidable. Escríbenos y agenda tu fecha",
+      "after": ""
+    },
+    "Sexy Style": {
+      "before": "Intensidad, estética y magnetismo sobre el escenario. Si buscas provocar emociones y dejar huella, contáctanos y diseñemos tu experiencia. Eleva tu evento con una propuesta audaz y elegante",
+      "after": ""
+    },
+    "Cabaret": {
+      "before": "Sensualidad artística y elegancia teatral en perfecta armonía, Haz que tu noche tenga carácter, estilo y espectáculo real. Agenda tu producción con HL.y Lleva el cabaret a tu evento con nivel internacional",
+      "after": ""
+    },
+    "Rock and roll (Años 60s)": {
+      "before": "Energía rebelde y actitud icónica sobre el escenario, Si quieres dinamismo y conexión inmediata con el público, esta temática es para ti. Contáctanos y Activa tu evento con nuestro show 60s",
+      "after": ""
+    },
+    "Old West (Vaqueras)": {
+      "before": "Actitud, carácter y espectáculo con identidad, dale personalidad a tu evento con nuestra producción Old West. Si buscas una temática diferente y memorable, esta es la indicada, cotiza hoy tu experiencia",
+      "after": ""
+    },
+    "Tropical (Salsa, Bachata, Urbano)": {
+      "before": "Ritmo, energía y sabor latino que conecta con todos. Convierte tu celebración en una fiesta inolvidable. Reserva tu producción con HL PRODUCCIONES. Activa tu evento con nuestra experiencia tropical",
+      "after": ""
+    },
+    "Futbolera (Sport heritage)": {
+      "before": "Pasión, energía y espectáculo para verdaderos fanáticos. Convierte cada celebración mundialista en una verdadera celebración",
+      "after": ""
+    },
+    "Baywatch": {
+      "before": "Energía, verano y espectáculo visual de alto impacto, activa la vibra tropical y dinámica que todos recordarán. Lleva la playa a tu evento con estilo premium",
+      "after": ""
+    },
+    "Paraíso Tropical": {
+      "before": "Colores vibrantes y atmósfera envolvente en cada escena, diseña tu paraíso tropical y haz que tus invitados vivan una experiencia fresca y espectacular",
+      "after": ""
+    },
+    "Hadas": {
+      "before": "Fantasía, delicadeza y magia visual en cada detalle. Crea una atmósfera encantadora que nadie olvidará. Agenda tu producción hoy. Diseña tu experiencia de hadas con HL",
+      "after": ""
+    }
+  },
+  "portfolio": {
+    "EL ARTE DEL PERFORMANCE": "Producción artística para eventos",
+    "SHOWS & PERFORMANCES": "Shows y performances",
+    "EXPERIENCIAS HIGH LEVEL": "Activaciones de marca y lanzamientos",
+    "ATMÓSFERA EN VIVO": "Música en vivo",
+    "CLIENTES": "Clientes y aliados"
+  }
+}

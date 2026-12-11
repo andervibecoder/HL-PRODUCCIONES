@@ -188,6 +188,14 @@ for variant in Path("public/media").glob("*/*.variant-*.webp"):
 
 app.jinja_env.globals["photo_srcset"] = lambda url: ", ".join(variant_sources.get(url, ()))
 
+
+@app.template_global()
+def photo_frame_style(record, url):
+    frame = record.get("photo_frames", {}).get(url)
+    if not frame:
+        return ""
+    return f"--photo-fit: {frame['fit']}; --photo-x: {frame['x']}%; --photo-y: {frame['y']}%;"
+
 def campaign_tags(values):
     return {
         field: "".join(char for char in values.get(field, "")[:120] if char.isprintable()).strip()
@@ -535,6 +543,11 @@ def render_module(section, **context):
     photos = (card.get("photos") or []) if card else []
     records = catalog_rows(section) if section != "contacto" and not card else []
     proposals = []
+    portfolio_cta = section == "portafolio" and any(
+        row["title"].strip().casefold() == "agenda tu experiencia" for row in records
+    )
+    if portfolio_cta:
+        records = [row for row in records if row["title"].strip().casefold() != "agenda tu experiencia"]
     if section == "experiencias":
         proposals = [row for row in records if row.get("experience_kind") == "propuesta"]
         records = [row for row in records if row.get("experience_kind") != "propuesta"]
@@ -550,7 +563,7 @@ def render_module(section, **context):
     return render_template("module.html", section=section, sections=sections,
                            records=records, values=current()[1], event_types=event_types,
                            contact_channels=contact_channels, categories=categories, category=category,
-                           related=related, cases=cases, proposals=proposals,
+                           related=related, cases=cases, proposals=proposals, portfolio_cta=portfolio_cta,
                            page_description=(description[:160] or page_descriptions[section]),
                            canonical=public_origin + path, share_url=public_origin + path,
                            share_image=urljoin(public_origin + "/", photos[0] if photos else "/media/logo-hl-2026.png"),
@@ -890,6 +903,44 @@ with closing(database()) as conn, conn:
                              (json.dumps(content, ensure_ascii=False), key))
 
 
+# Refresh the original brochure copy without overwriting panel edits.
+with closing(database()) as conn, conn:
+    if conn.execute("INSERT OR IGNORE INTO imports VALUES ('catalogo-y-portafolio-and-231')").rowcount:
+        page_revision, page_raw = conn.execute("SELECT revision, content FROM page WHERE id=1").fetchone()
+        page_content = json.loads(page_raw)
+        headline = " ".join((page_content.get("f17") or "").split())
+        if headline == "Una experiencia inolvidable.":
+            archive_page(conn, schema["f17"]["group"], page_revision, defaults | page_content)
+            page_content["f17"] = defaults["f17"]
+            conn.execute("UPDATE page SET content=?, revision=revision+1 WHERE id=1",
+                         (json.dumps(page_content, ensure_ascii=False),))
+
+        editorial_review = json.loads(Path("revision-editorial.json").read_text(encoding="utf-8"))
+        rows = conn.execute("""
+            SELECT id, section, revision, position, content FROM catalog
+            WHERE section IN ('conceptos', 'portafolio')
+        """).fetchall()
+        for key, section, revision, position, raw in rows:
+            content = json.loads(raw)
+            title = " ".join(content["title"].split())
+            updates = {}
+            if section == "conceptos":
+                review = editorial_review["concepts"].get(title)
+                description = " ".join((content.get("description") or "").split())
+                if review and description == review["before"]:
+                    updates["description"] = review["after"]
+            else:
+                title_update = editorial_review["portfolio"].get(title.upper())
+                if title_update and title_update != content["title"]:
+                    updates["title"] = title_update
+
+            if updates:
+                archive_card(conn, section, key, (revision, position, raw))
+                content.update(updates)
+                conn.execute("UPDATE catalog SET content=?, revision=revision+1 WHERE id=?",
+                             (json.dumps(content, ensure_ascii=False), key))
+
+
 def content_files(values, keys):
     names = set()
     for key in keys:
@@ -1036,6 +1087,33 @@ def download_backup():
             raise
 
 
+def read_photo_frames(record, urls, uploads):
+    raw = request.form.get("photo_frames")
+    existing = (record or {}).get("photo_frames", {})
+    if not raw:
+        return {url: existing[url] for url in urls if url in existing}, []
+
+    try:
+        payload = json.loads(raw)
+        saved = payload["saved"]
+        pending = payload["uploads"]
+        if not isinstance(saved, dict) or not isinstance(pending, list) or len(pending) != len(uploads):
+            raise ValueError
+
+        def frame(settings):
+            if (not isinstance(settings, dict) or settings.get("fit") not in ("contain", "cover")
+                    or any(type(settings.get(axis)) is not int or not 0 <= settings[axis] <= 100
+                           for axis in ("x", "y"))):
+                raise ValueError
+            return {key: settings[key] for key in ("fit", "x", "y")}
+
+        saved = {url: frame(saved[url]) for url in urls if url in saved}
+        pending = [frame(item) if item is not None else None for item in pending]
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError("Revisa el encuadre y vuelve a seleccionar las fotos nuevas.") from error
+    return saved, pending
+
+
 def catalog_editor(section):
     if section not in sections:
         abort(404)
@@ -1079,6 +1157,9 @@ def catalog_editor(section):
                         if len(entry[field]) > 2000:
                             raise ValueError("Los detalles del concepto admiten hasta 2000 caracteres por campo.")
                 if section == "experiencias":
+                    entry["client_request"] = request.form.get("client_request", (record or {}).get("client_request", "")).strip()
+                    if len(entry["client_request"]) > 2000:
+                        raise ValueError("La solicitud del cliente admite hasta 2000 caracteres.")
                     if "case_fields" in request.form:
                         kind = request.form.get("event_type", "")
                         experience_kind = request.form.get("experience_kind", (record or {}).get("experience_kind", "realizado"))
@@ -1103,12 +1184,16 @@ def catalog_editor(section):
                     entry["photo_alt"] = record.get("photo_alt", [])
                 for url in entry["photos"]:
                     validate_url(url, "media")
+                photo_uploads = [upload for upload in request.files.getlist("photos_file") if upload.filename]
+                entry["photo_frames"], pending_frames = read_photo_frames(record, entry["photos"], photo_uploads)
+                photo_frames = iter(pending_frames)
                 if entry["video"]:
                     validate_url(entry["video"], "media")
                 if entry["button_url"]:
                     validate_url(entry["button_url"], "link")
                 for field in ("photos_file","video_file"):
-                    for upload in request.files.getlist(field):
+                    uploads = photo_uploads if field == "photos_file" else request.files.getlist(field)
+                    for upload in uploads:
                         if not upload.filename:
                             continue
                         filename = store_file(upload, "media")
@@ -1120,7 +1205,11 @@ def catalog_editor(section):
                         if is_video:
                             entry["video"] = "/archivos/" + filename
                         else:
-                            entry["photos"].append("/archivos/" + filename)
+                            url = "/archivos/" + filename
+                            entry["photos"].append(url)
+                            frame = next(photo_frames, None)
+                            if frame:
+                                entry["photo_frames"][url] = frame
                 if section == "experiencias" and request.form.get("carga"):
                     staged, total = pending_video(request.form["carga"])
                     if not staged.is_file() or staged.stat().st_size != total:

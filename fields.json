@@ -43,7 +43,7 @@
   },
   "f10": {
     "group": "Cabecera",
-    "label": "Texto · Conceptos",
+    "label": "Título de la página de conceptos",
     "kind": "text",
     "default": "Catálogo de shows y vestuarios"
   },
@@ -55,7 +55,7 @@
   },
   "f12": {
     "group": "Cabecera",
-    "label": "Texto · Experiencias",
+    "label": "Título de la página de experiencias",
     "kind": "text",
     "default": "Experiencias"
   },
@@ -307,7 +307,7 @@
   },
   "f54": {
     "group": "Cabecera",
-    "label": "Texto · Portafolio",
+    "label": "Título de la página de portafolio",
     "kind": "text",
     "default": "Portafolio"
   },
@@ -322,5 +322,59 @@
     "label": "Cobertura",
     "kind": "text",
     "default": "Medellín y municipios cercanos"
+  },
+  "f57": {
+    "group": "Cabecera",
+    "label": "Menú · Portafolio",
+    "kind": "text",
+    "default": "Portafolio"
+  },
+  "f58": {
+    "group": "Cabecera",
+    "label": "Menú · Conceptos",
+    "kind": "text",
+    "default": "Conceptos"
+  },
+  "f59": {
+    "group": "Cabecera",
+    "label": "Menú · Experiencias",
+    "kind": "text",
+    "default": "Experiencias"
+  },
+  "f60": {
+    "group": "Eventos empresariales",
+    "label": "Título del servicio · Lanzamientos",
+    "kind": "text",
+    "default": "Lanzamientos"
+  },
+  "f61": {
+    "group": "Eventos empresariales",
+    "label": "Descripción del servicio · Lanzamientos",
+    "kind": "text",
+    "default": "Una apertura coreográfica, vestuario temático y una entrada de artistas coordinada con la presentación del producto."
+  },
+  "f62": {
+    "group": "Eventos empresariales",
+    "label": "Título del servicio · Activaciones de marca",
+    "kind": "text",
+    "default": "Activaciones de marca"
+  },
+  "f63": {
+    "group": "Eventos empresariales",
+    "label": "Descripción del servicio · Activaciones de marca",
+    "kind": "text",
+    "default": "Personajes itinerantes, intervenciones de baile y puntos de fotografía durante la recepción o la actividad principal."
+  },
+  "f64": {
+    "group": "Eventos empresariales",
+    "label": "Título del servicio · Celebraciones de empresa",
+    "kind": "text",
+    "default": "Celebraciones de empresa"
+  },
+  "f65": {
+    "group": "Eventos empresariales",
+    "label": "Descripción del servicio · Celebraciones de empresa",
+    "kind": "text",
+    "default": "Shows para premiaciones y aniversarios, música en vivo o un DJ para la recepción y la pista."
   }
 }

@@ -1,5 +1,5 @@
 <header class="site-header"><a class="brand-link" href="{{ values['f5'] }}" aria-label="{{ values['f6'] }}">{% if values['f4'] == 'video' %}<video controls playsinline preload="metadata" class="marca" aria-label="{{ values['f3'] }}" src="{{ values['f2'] }}"></video>{% else %}{% if values['f2'] == '/media/logo-hl-2026.png' %}<img class="marca logo-completo" src="{{ values['f2'] }}" alt="{{ values['f3'] }}">{% else %}<img class="marca{% if values['f2'] == '/media/marca.webp' %} marca-original{% endif %}" src="{{ values['f2'] }}" alt="{{ values['f3'] }}">{% endif %}{% endif %}<span class="brand-name">High Level<br>Producciones</span></a>
-<nav aria-label="Principal"><a href="/portafolio">{{ values['f54'] }}</a><a href="{{ values['f9'] }}">{{ values['f10'] }}</a><a href="{{ values['f11'] }}">{{ values['f12'] }}</a><a href="{{ values['f13'] }}">{{ values['f14'] }}</a></nav></header>
+<nav aria-label="Principal"><a href="/portafolio">{{ values['f57'] }}</a><a href="{{ values['f9'] }}">{{ values['f58'] }}</a><a href="{{ values['f11'] }}">{{ values['f59'] }}</a><a href="{{ values['f13'] }}">{{ values['f14'] }}</a></nav></header>
 
 {% if request.endpoint in ('home', 'module_page') and session.get('admin') %}
 {% from 'edit-link.html' import edit_link %}
