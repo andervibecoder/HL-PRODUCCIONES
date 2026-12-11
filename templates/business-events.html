@@ -37,9 +37,9 @@
   <section class="collection-section" aria-labelledby="company-services">
     <h2 id="company-services">Qué puedes contratar</h2>
     <dl class="experience-summary">
-      <div><dt>Lanzamientos</dt><dd>Una apertura coreográfica, vestuario temático y una entrada de artistas coordinada con la presentación del producto.</dd></div>
-      <div><dt>Activaciones de marca</dt><dd>Personajes itinerantes, intervenciones de baile y puntos de fotografía durante la recepción o la actividad principal.</dd></div>
-      <div><dt>Celebraciones de empresa</dt><dd>Shows para premiaciones y aniversarios, música en vivo o un DJ para la recepción y la pista.</dd></div>
+      {% for title, detail in [('f60','f61'),('f62','f63'),('f64','f65')] %}
+      {% if values[title] or values[detail] %}<div><dt>{{ values[title] }}</dt><dd>{{ values[detail] }}</dd></div>{% endif %}
+      {% endfor %}
     </dl>
   </section>
   {% if concepts %}

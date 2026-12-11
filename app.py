@@ -163,7 +163,7 @@ def current():
         "f37": ("Experiencias",),
         "f55": ("Cuéntanos la fecha, la ciudad y lo que imaginas para tu evento.",
                 "Comparte los datos básicos de tu evento y elige cómo prefieres que te contactemos."),
-        "f17": ("Una experiencia\nfuera de lo común.", "Una experiencia\ninolvidable.", "Una experiencia inolvidable."),
+        "f17": ("Una experiencia\nfuera de lo común.",),
         "f18": ("Performance, vestuario y producción\npara eventos memorables.",
                 "Shows y performances temáticos para eventos empresariales, celebraciones y grandes escenarios en Medellín y municipios cercanos."),
         "f15": ("https://wa.me/573024646764?text=Hola%2C%20quiero%20cotizar%20un%20evento.",),
@@ -906,6 +906,15 @@ with closing(database()) as conn, conn:
 # Refresh the original brochure copy without overwriting panel edits.
 with closing(database()) as conn, conn:
     if conn.execute("INSERT OR IGNORE INTO imports VALUES ('catalogo-y-portafolio-and-231')").rowcount:
+        page_revision, page_raw = conn.execute("SELECT revision, content FROM page WHERE id=1").fetchone()
+        page_content = json.loads(page_raw)
+        headline = " ".join((page_content.get("f17") or "").split())
+        if headline == "Una experiencia inolvidable.":
+            archive_page(conn, schema["f17"]["group"], page_revision, defaults | page_content)
+            page_content["f17"] = defaults["f17"]
+            conn.execute("UPDATE page SET content=?, revision=revision+1 WHERE id=1",
+                         (json.dumps(page_content, ensure_ascii=False),))
+
         editorial_review = json.loads(Path("revision-editorial.json").read_text(encoding="utf-8"))
         rows = conn.execute("""
             SELECT id, section, revision, position, content FROM catalog
